@@ -1,0 +1,11 @@
+# Mạch Khử Rung Nút Bấm (button_debouncer)
+## 1. Đầu vào (Inputs):
+• clk: Xung nhịp hệ thống
+• rst: Reset tích cực cao
+• btn_in: Tín hiệu vật lý từ nút bấm cơ học (bị rung nảy nhiễu)
+## 2. Đầu ra (Outputs):
+• btn_clean: Tín hiệu nút bấm sạch sau khi lọc bỏ rung nhiễu
+• btn_pressed_pulse: Xung kích 1 chu kỳ clk khi nút vừa được nhấn xuống
+## 3. Hoạt động / Logic mong muốn:
+• Đếm thời gian duy trì ổn định của tín hiệu (chờ 20ms liên tục không đổi).
+• Chỉ cập nhật btn_clean khi tín hiệu ngõ vào đã hoàn toàn ổn định

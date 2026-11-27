@@ -1,0 +1,4 @@
+Module: pwm16
+Điều chế độ rộng xung
+Dùng clock clk và reset rst đồng bộ mức cao. Bộ đếm pha nội bộ 4 bit về 0 khi reset, tăng một sau mỗi cạnh lên khác và quay vòng sau 15. Đầu vào duty không dấu 5 bit. Đầu ra tổ hợp pwm bằng 1 khi pha nhỏ hơn duty.
+Ví dụ kiểm tra: Với duty=3, trong 16 pha liên tiếp chỉ pha 0, 1, 2 có pwm=1. duty=0 luôn tắt; duty từ 16 đến 31 luôn bật.

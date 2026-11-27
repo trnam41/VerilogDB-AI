@@ -1,0 +1,4 @@
+Module: rise_detect
+Phát hiện cạnh lên của tín hiệu
+Tại mỗi cạnh lên clk, lấy mẫu din 1 bit. Đầu ra đã đăng ký pulse bằng 1 trong đúng một chu kỳ khi mẫu trước là 0 và mẫu hiện tại là 1. Reset đồng bộ rst mức cao đưa mẫu trước và pulse về 0.
+Ví dụ kiểm tra: Sau reset, din lần lượt bằng 1, 1, 0, 1 → pulse sau từng cạnh clock bằng 1, 0, 0, 1.

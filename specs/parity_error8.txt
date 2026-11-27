@@ -1,0 +1,4 @@
+Module: parity_error8
+Kiểm tra chẵn lẻ
+Mạch tổ hợp nhận data 8 bit và parity 1 bit. Đầu ra error bằng 1 khi tổng số bit 1 của cả data và parity là lẻ. Quy ước truyền đúng dùng parity chẵn.
+Ví dụ kiểm tra: data=0x07, parity=1 → error=0; giữ nguyên data và đổi parity=0 → error=1.

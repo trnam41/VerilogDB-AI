@@ -1,0 +1,4 @@
+Module: peak_hold8
+Giữ giá trị lớn nhất
+Tại cạnh lên clk, reset đồng bộ rst mức cao đưa peak về 0. Khi rst=0 và valid=1, cập nhật peak bằng số lớn hơn giữa peak và sample. Khi valid=0 thì giữ nguyên. sample và peak đều là số không dấu 8 bit.
+Ví dụ kiểm tra: Sau reset, nhận lần lượt 9, 4, 15 với valid=1 → peak lần lượt 9, 9, 15. Nhận 200 khi valid=0 → peak vẫn là 15.

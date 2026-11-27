@@ -1,0 +1,50 @@
+[
+  {
+    "error_type": "latch_inferred",
+    "pattern": "inferred latch|combinational loop|Warning \\(10240\\)",
+    "diagnosis": "Quartus/Linter inferred an unintended latch because not all branches of if-else or case assign every combinational reg in always @(*).",
+    "remedy": "Initialize every combinational output reg with a default value at the very top of always @(*) or ensure complete else/default branches."
+  },
+  {
+    "error_type": "sync_async_reset_mismatch",
+    "pattern": "synchronous reset between edges changed|must be synchronous",
+    "diagnosis": "The specification requires synchronous reset, but the sensitivity list triggered asynchronously on reset edge.",
+    "remedy": "Use 'always @(posedge clk)' ONLY, and check 'if (rst)' inside the clocked block without adding extra cycle latency."
+  },
+  {
+    "error_type": "async_reset_missing_edge",
+    "pattern": "Asynchronous reset .* requires",
+    "diagnosis": "The specification requires asynchronous reset, but the sensitivity list only watches the clock edge.",
+    "remedy": "Include the active reset edge in the sensitivity list, e.g. 'always @(posedge clk or posedge rst)' or 'always @(posedge clk or negedge rst_n)'."
+  },
+  {
+    "error_type": "port_width_or_name_mismatch",
+    "pattern": "Port .* not found|Unknown module type|expects \\d+ bits?, got \\d+|is not a port",
+    "diagnosis": "The RTL module name, port names, or port bit-widths do not match the agreed hardware contract.",
+    "remedy": "Declare the exact module name and every input/output port with the exact bit-widths requested in the contract."
+  },
+  {
+    "error_type": "systemverilog_in_quartus13",
+    "pattern": "SystemVerilog keywords detected|near text \"logic\"|near text \"always_ff\"|near text \"always_comb\"",
+    "diagnosis": "Quartus II 13.0sp1 expects strict IEEE 1364-2001 Verilog by default and rejects SystemVerilog keywords.",
+    "remedy": "Replace 'logic' with 'wire' or 'reg', 'always_comb' with 'always @(*)', and 'always_ff' with 'always @(posedge clk)'."
+  },
+  {
+    "error_type": "wire_assigned_in_always",
+    "pattern": "is not a valid l-value|Variable .* cannot be driven by continuous|illegal left-hand side",
+    "diagnosis": "A signal assigned inside an 'always' block was declared as 'wire' instead of 'reg', or driven from both 'assign' and 'always'.",
+    "remedy": "Declare procedural targets as 'output reg' / 'reg', and continuous targets as 'output wire' / 'wire' with a single driver."
+  },
+  {
+    "error_type": "stuck_outputs_vcc_gnd",
+    "pattern": "Output pins are stuck at VCC or GND|Warning \\(13024\\)",
+    "diagnosis": "Quartus synthesized the outputs to constant 0 or 1 because state transitions or inputs do not propagate to outputs.",
+    "remedy": "Verify reset polarity, enable conditions, and ensure inputs actively drive state registers and output expressions."
+  },
+  {
+    "error_type": "negative_timing_slack",
+    "pattern": "Timing constraint failed|Slack\\s*:\\s*-",
+    "diagnosis": "Critical combinational path delay exceeded the clock period on Cyclone II.",
+    "remedy": "Simplify deep combinational chains (avoid division/modulo by non-powers-of-2 or wide cascaded comparators) while preserving cycle-accurate interface behavior."
+  }
+]

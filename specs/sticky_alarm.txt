@@ -1,0 +1,4 @@
+Module: sticky_alarm
+Ghi nhớ cảnh báo
+Tại cạnh lên clk, nếu rst=1 thì xóa đầu ra alarm về 0. Nếu không reset và fault=1 thì đặt alarm=1; nếu fault=0 và clear=1 thì xóa alarm; còn lại giữ nguyên. Tất cả tín hiệu rộng 1 bit.
+Ví dụ kiểm tra: Sau reset, một xung fault bật alarm. Bỏ fault vẫn giữ alarm. Khi clear và fault cùng bằng 1, alarm vẫn bằng 1.

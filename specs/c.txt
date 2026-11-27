@@ -1,0 +1,10 @@
+# Bộ Giải Mã BCD Sang LED 7 Đoạn Anode (bcd_to_7seg_anode)
+## 1. Đầu vào (Inputs):
+• [3:0] bcd: Chữ số BCD ngõ vào (0 đến 9)
+## 2. Đầu ra (Outputs):
+• [6:0] seg: Mã điều khiển 7 đoạn {a,b,c,d,e,f,g} (Active-low: 0 là sáng, 1 là tắt)
+## 3. Hoạt động / Logic mong muốn:
+• Giải mã chuẩn Anode chung:
+0: 7'b1000000, 1: 7'b1111001, 2: 7'b0100100, 3: 7'b0110000,
+4: 7'b0011001, 5: 7'b0010010, 6: 7'b0000010, 7: 7'b1111000,
+8: 7'b0000000, 9: 7'b0010000. Nếu > 9: 7'b1111111 (tắt hết)

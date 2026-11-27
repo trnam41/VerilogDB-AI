@@ -1,0 +1,18 @@
+{
+  "base": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+  "rank": 16,
+  "train_designs": 258,
+  "test_designs": 112,
+  "train_tokens": 17443,
+  "scored_test_tokens": 7494,
+  "unseen_test_tokens": 0,
+  "candidate_tokens": 2212,
+  "before": {
+    "conditional_nll": 0.5871807336807251,
+    "candidate_accuracy": 0.8070456365092074
+  },
+  "after": {
+    "conditional_nll": 0.17529964447021484,
+    "candidate_accuracy": 0.9506271684013877
+  }
+}

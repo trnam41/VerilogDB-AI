@@ -1,0 +1,4 @@
+Module: onehot4
+Phát hiện đúng một nút được nhấn
+Mạch tổ hợp nhận buttons 4 bit. Mỗi nút đang nhấn ứng với một bit 1. Đầu ra valid bằng 1 khi đúng một nút đang nhấn.
+Ví dụ kiểm tra: buttons=0000 → valid=0; 0100 → 1; 0101 → 0; 1000 → 1.

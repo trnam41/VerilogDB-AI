@@ -1,0 +1,26 @@
+{
+  "rtl_sat_add_7_comb": {
+    "base": "failed",
+    "adapter": "failed"
+  },
+  "rtl_gray_13_enabled": {
+    "base": "failed",
+    "adapter": "failed"
+  },
+  "rtl_rol_23_reg": {
+    "base": "failed",
+    "adapter": "failed"
+  },
+  "rtl_onehot_40_comb": {
+    "base": "failed",
+    "adapter": "failed"
+  },
+  "rtl_diff_7_enabled": {
+    "base": "failed",
+    "adapter": "failed"
+  },
+  "rtl_parity_13_reg": {
+    "base": "failed",
+    "adapter": "failed"
+  }
+}

@@ -1,0 +1,4 @@
+Module: sat_add8
+Cộng bão hòa 8 bit
+Mạch tổ hợp cộng hai số không dấu a, b, mỗi số 8 bit. Đầu ra sum rộng 8 bit. Nếu tổng vượt 255, đặt sum=255 và overflow=1; mọi trường hợp khác overflow=0.
+Ví dụ kiểm tra: 200+55 → sum=255, overflow=0; 200+56 → sum=255, overflow=1; 1+2 → sum=3, overflow=0.

@@ -1,0 +1,5 @@
+# Dependencies for data acquisition, semantic RAG training, and LoRA training.
+# Runtime inference via TaoMach.cmd works with Python standard library only.
+numpy>=1.26.0
+gguf>=0.17.0
+requests>=2.31.0

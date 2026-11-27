@@ -1,0 +1,42 @@
+{
+  "total_verified_entries": 1534,
+  "raw_candidates_inspected": 2389,
+  "drop_reasons": {
+    "duplicate_structure": 204,
+    "unsynthesizable_or_multi_module": 546,
+    "port_parse_failed": 12,
+    "empty_spec": 2,
+    "iverilog_compile_failed": 91
+  },
+  "quartus_synthesized_anchors": 12,
+  "by_source": {
+    "VerilogDB Curated Core": 10,
+    "NVIDIA VerilogEval": 136,
+    "HKUST RTLLM": 36,
+    "HuggingFace Verilog-Instruct-60k": 32,
+    "Spec2RTL Verified Library": 1,
+    "OpenRTLSet Permissive Verified (HF)": 768,
+    "HKUST RTLCoder-12k (HF)": 551
+  },
+  "by_category": {
+    "Counter": 29,
+    "Arithmetic": 213,
+    "Memory / FIFO": 21,
+    "Control / FSM": 1085,
+    "Clock & Timing": 16,
+    "Communication / Protocol": 2,
+    "Miscellaneous": 125,
+    "Memory / Storage": 8,
+    "Combinational Logic": 35
+  },
+  "by_reset_type": {
+    "sync_high": 117,
+    "none": 1086,
+    "async_high": 181,
+    "sync_low": 22,
+    "async_low": 128
+  },
+  "sequential_count": 643,
+  "combinational_count": 891,
+  "bilingual_vi_count": 1534
+}

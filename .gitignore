@@ -1,0 +1,50 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ModelSim / EDA simulation artifacts
+model_runs/
+training/artifacts/*.log
+training/artifacts/generation/*
+!training/artifacts/generation/summary.json
+training/artifacts/generation-rag/*
+!training/artifacts/generation-rag/summary.json
+*.vcd
+*.wlf
+transcript
+sim/work/
+
+# Quartus II compilation databases, generated projects and temporary reports
+quartus/*
+!quartus/.gitkeep
+*.rpt
+*.summary
+*.done
+*.qws
+*.sof
+*.pof
+*.jdi
+*.pin
+*.smsg
+*.fit.smsg
+
+# Raw cloned datasets for Knowledge Base
+knowledge_base/raw/
+
+# Teamwork internal scratch
+.agents/
+sim/audit_reports.py
+sim/test_reflection*.py
+
+# Transient web spec & test artifacts
+specs/web_spec_*
+src/web_spec_*
+sim/*web_spec_*
+quartus/*web_spec_*
+quartus/WebSpec*
+sim/wlf*
+
+
+
+knowledge_base/hardware_db_raw_backup.json

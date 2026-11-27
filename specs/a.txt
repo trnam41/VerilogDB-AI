@@ -1,0 +1,12 @@
+# Bộ Phát UART TX 8-bit (uart_tx_8bit)
+## 1. Đầu vào (Inputs):
+• clk: Xung nhịp hệ thống
+• rst: Reset tích cực cao
+• tx_start: Xung kích hoạt truyền byte
+• [7:0] tx_data: Dữ liệu 8-bit cần truyền
+## 2. Đầu ra (Outputs):
+• tx_serial: Đường truyền nối tiếp TX (mặc định mức 1 khi rảnh)
+• tx_busy: Báo bộ phát đang bận truyền dữ liệu
+## 3. Hoạt động / Logic mong muốn:
+• Khung truyền chuẩn 8-N-1: 1 Start bit (mức 0), 8 Data bits (truyền từ LSB đến MSB), 1 Stop bit (mức 1).
+• tx_busy = 1 trong suốt quá trình truyền

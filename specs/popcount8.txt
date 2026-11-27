@@ -1,0 +1,4 @@
+Module: popcount8
+Đếm số bit 1 trong một byte
+Mạch tổ hợp nhận từ 8 bit din cùng lúc. Đầu ra count rộng 4 bit bằng số bit 1 của din.
+Ví dụ kiểm tra: din=0x00 → count=0; din=0xB1 → count=4; din=0xFF → count=8.
