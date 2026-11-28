@@ -433,6 +433,85 @@ def build_extended_sequential_and_fsm_suites():
             "\n".join(tb_lines),
         ))
 
+    # 8. Synchronous Vending Machine FSMs across denomination/price configurations
+    vending_configs = [
+        (5, 10, 15, 8),
+        (1, 2, 3, 6),
+        (2, 5, 7, 7),
+        (10, 20, 30, 12),
+        (5, 10, 20, 16),
+    ]
+    for v1, v2, price, w_tag in vending_configs:
+        acc_w = max(4, (price + v2).bit_length())
+        top = f"rtl_vending_{v1}_{v2}_p{price}"
+        prompt = (
+            f"Tạo module {top} kiểu FSM đồng bộ tại cạnh lên clk, reset đồng bộ rst=1 đưa tích lũy về 0, dispense=0, change=0. "
+            f"Ngõ vào coin 2 bit (00: 0, 01: {v1}, 10: {v2}). Giá sản phẩm là {price}. "
+            f"Tại cạnh lên clk khi rst=0, cộng mệnh giá coin vào tích lũy: nếu tổng mới >= {price} thì chốt dispense=1, "
+            f"change=(tổng mới > {price}) và đưa tích lũy về 0; chưa đủ {price} thì lưu tích lũy mới và chốt dispense=0, change=0."
+        )
+        rtl = (
+            f"module {top}(\n"
+            f"    input wire clk,\n"
+            f"    input wire rst,\n"
+            f"    input wire [1:0] coin,\n"
+            f"    output reg dispense,\n"
+            f"    output reg change\n"
+            f");\n"
+            f"reg [{acc_w-1}:0] acc;\n"
+            f"reg [{acc_w-1}:0] add_val;\n"
+            f"reg [{acc_w-1}:0] next_tot;\n"
+            f"always @(*) begin\n"
+            f"    case (coin)\n"
+            f"        2'b01: add_val = {acc_w}'d{v1};\n"
+            f"        2'b10: add_val = {acc_w}'d{v2};\n"
+            f"        default: add_val = {acc_w}'d0;\n"
+            f"    endcase\n"
+            f"    next_tot = acc + add_val;\n"
+            f"end\n"
+            f"always @(posedge clk) begin\n"
+            f"    if (rst) begin\n"
+            f"        acc <= {acc_w}'d0;\n"
+            f"        dispense <= 1'b0;\n"
+            f"        change <= 1'b0;\n"
+            f"    end else if (next_tot >= {acc_w}'d{price}) begin\n"
+            f"        acc <= {acc_w}'d0;\n"
+            f"        dispense <= 1'b1;\n"
+            f"        change <= (next_tot > {acc_w}'d{price}) ? 1'b1 : 1'b0;\n"
+            f"    end else begin\n"
+            f"        acc <= next_tot;\n"
+            f"        dispense <= 1'b0;\n"
+            f"        change <= 1'b0;\n"
+            f"    end\n"
+            f"end\n"
+            f"endmodule"
+        )
+        stim = [(1, 0), (0, 1), (0, 2), (0, 0), (0, 2), (0, 2), (0, 1), (0, 1), (0, 1), (1, 2)]
+        tb_lines = [
+            f"module tb_{top}; reg clk, rst; reg [1:0] coin; wire dispense, change;",
+            f"{top} dut(.clk(clk),.rst(rst),.coin(coin),.dispense(dispense),.change(change));",
+            "initial begin clk=0;",
+        ]
+        acc = 0
+        for idx, (r_v, c_v) in enumerate(stim):
+            tb_lines.append(f"rst={r_v}; coin=2'd{c_v}; #1; clk=1; #1; clk=0; #1;")
+            if r_v:
+                acc, d_exp, ch_exp = 0, 0, 0
+            else:
+                tot = acc + (v1 if c_v == 1 else (v2 if c_v == 2 else 0))
+                if tot >= price:
+                    acc, d_exp, ch_exp = 0, 1, int(tot > price)
+                else:
+                    acc, d_exp, ch_exp = tot, 0, 0
+            tb_lines.append(
+                f'if (dispense !== 1\'b{d_exp} || change !== 1\'b{ch_exp}) $display("FAIL {top} {idx}");'
+            )
+        tb_lines.append(f'$display("OK {top}"); end endmodule')
+        suites.append((
+            {"family": "vending_fsm", "width": w_tag, "mode": "reg", "top": top, "prompt": prompt, "rtl": rtl},
+            "\n".join(tb_lines),
+        ))
+
     return suites
 
 

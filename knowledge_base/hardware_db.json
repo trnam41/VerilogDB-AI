@@ -1,5 +1,84 @@
 [
   {
+    "id": "vdb_core_vending_15k",
+    "name": "vending_machine_15k",
+    "module_name": "vending_machine_15k",
+    "source": "VerilogDB Curated Core",
+    "category": "Control / FSM",
+    "spec": "Máy bán nước tự động FSM đồng bộ tại cạnh lên clk, reset đồng bộ rst=1 đưa tích lũy về 0, dispense=0, change=0. Ngõ vào coin[1:0] (00: 0, 01: 5k, 10: 10k). Giá 15k: khi tổng mới >= 15k thì chốt dispense=1, change=(tổng mới > 15k) và đưa tích lũy về 0; chưa đủ 15k thì lưu tích lũy mới và dispense=0, change=0.",
+    "spec_vi": "Máy bán nước tự động FSM đồng bộ tại cạnh lên clk, reset đồng bộ rst=1 đưa tích lũy về 0, dispense=0, change=0. Ngõ vào coin[1:0] (00: 0, 01: 5k, 10: 10k). Giá 15k: khi tổng mới >= 15k thì chốt dispense=1, change=(tổng mới > 15k) và đưa tích lũy về 0; chưa đủ 15k thì lưu tích lũy mới và dispense=0, change=0.",
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "rst",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "coin",
+        "direction": "input",
+        "width": 2
+      },
+      {
+        "name": "dispense",
+        "direction": "output",
+        "width": 1
+      },
+      {
+        "name": "change",
+        "direction": "output",
+        "width": 1
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": true,
+    "clock_edge": "posedge",
+    "reset_type": "sync_high",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II 13.0sp1 Cyclone II",
+      "logic_elements": 14,
+      "registers": 7,
+      "pins": 6
+    },
+    "code_sha256": "851e0623ba5ab96df4605ef695a0a4eaa2876ac8f97672ff5400a6b4e465cfaf",
+    "golden_rtl": "module vending_machine_15k(\n    input wire clk,\n    input wire rst,\n    input wire [1:0] coin,\n    output reg dispense,\n    output reg change\n);\nreg [4:0] acc, add_val, next_tot;\nalways @(*) begin\n    case (coin)\n        2'b01: add_val = 5'd5;\n        2'b10: add_val = 5'd10;\n        default: add_val = 5'd0;\n    endcase\n    next_tot = acc + add_val;\nend\nalways @(posedge clk) begin\n    if (rst) begin\n        acc <= 5'd0;\n        dispense <= 1'b0;\n        change <= 1'b0;\n    end else if (next_tot >= 5'd15) begin\n        acc <= 5'd0;\n        dispense <= 1'b1;\n        change <= (next_tot > 5'd15) ? 1'b1 : 1'b0;\n    end else begin\n        acc <= next_tot;\n        dispense <= 1'b0;\n        change <= 1'b0;\n    end\nend\nendmodule\n",
+    "golden_tb": "",
+    "keywords": [
+      "vending_machine_15k",
+      "control",
+      "fsm",
+      "điều",
+      "khiển",
+      "máy",
+      "trạng",
+      "thái",
+      "bán",
+      "nước",
+      "động",
+      "đồng",
+      "tại",
+      "cạnh",
+      "lên",
+      "clk",
+      "reset",
+      "rst",
+      "đưa",
+      "tích",
+      "lũy",
+      "dispense",
+      "change",
+      "ngõ",
+      "sequential",
+      "sync_high"
+    ]
+  },
+  {
     "id": "vdb_core_dem_thap_phan",
     "name": "dem_thap_phan",
     "module_name": "dem_thap_phan",
@@ -122762,6 +122841,442 @@
       "BitCounter",
       "flywheel",
       "combinational"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-004729-4fqd4d4s",
+    "name": "dem_len_xuong_4bit",
+    "module_name": "dem_len_xuong_4bit",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Sequential",
+    "spec": "Tạo module dem_len_xuong_4bit hoạt động tại cạnh lên clk 50 MHz. Ngõ vào clk, rst, en, up (1 bit) và ngõ ra q 4 bit. Reset đồng bộ rst=1 ưu tiên đưa q về 0; en=0 giữ nguyên q; en=1 thì tăng q thêm 1 nếu up=1 và giảm q đi 1 nếu up=0.",
+    "spec_vi": "Tạo module dem_len_xuong_4bit hoạt động tại cạnh lên clk 50 MHz. Ngõ vào clk, rst, en, up (1 bit) và ngõ ra q 4 bit. Reset đồng bộ rst=1 ưu tiên đưa q về 0; en=0 giữ nguyên q; en=1 thì tăng q thêm 1 nếu up=1 và giảm q đi 1 nếu up=0.",
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "rst",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "en",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "up",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "q",
+        "direction": "output",
+        "width": 4
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": true,
+    "clock_edge": "posedge",
+    "reset_type": "sync_high",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 6,
+      "registers": 4,
+      "pins": 8,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": true,
+      "status": "reported_slacks_nonnegative",
+      "report": "dem_len_xuong_4bit.sta.summary",
+      "worst_reported_slack_ns": 0.215,
+      "fmax_mhz": 600.24,
+      "restricted_fmax_mhz": 420.17
+    },
+    "code_sha256": "7ae3cd34e180ade1a694a8d246de792f35ab2654b4f7abfabd77d8ebfea4984b",
+    "golden_rtl": "module dem_len_xuong_4bit(\n    input wire clk,\n    input wire rst,\n    input wire en,\n    input wire up,\n    output reg [3:0] q\n);\nalways @(posedge clk) begin\n    if (rst)\n        q <= 4'd0;\n    else if (en) begin\n        if (up)\n            q <= q + 4'd1;\n        else\n            q <= q - 4'd1;\n    end\nend\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_dem_len_xuong_4bit;\n  reg [0:0] sig_clk;\n  reg [0:0] sig_rst;\n  reg [0:0] sig_en;\n  reg [0:0] sig_up;\n  wire [3:0] sig_q;\n  reg [3:0] saved_q;\n  dem_len_xuong_4bit dut(.clk(sig_clk), .rst(sig_rst), .en(sig_en), .up(sig_up), .q(sig_q));\n  initial begin\n    $dumpfile(\"dem_len_xuong_4bit.vcd\");\n    $dumpvars(0, tb_dem_len_xuong_4bit);\n    sig_clk = 0;\n    sig_rst = 1'd1;\n    sig_en = 1'd0;\n    sig_up = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd1;\n    sig_en = 1'd0;\n    sig_up = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd1;\n    sig_up = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd1) begin\n      $display(\"SPEC2RTL_FAIL case=3 after q expected=%0d actual=%0d\", 4'd1, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd1;\n    sig_up = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd2) begin\n      $display(\"SPEC2RTL_FAIL case=4 after q expected=%0d actual=%0d\", 4'd2, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd1;\n    sig_up = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd1) begin\n      $display(\"SPEC2RTL_FAIL case=5 after q expected=%0d actual=%0d\", 4'd1, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd1;\n    sig_up = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=6 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd0;\n    sig_up = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd0;\n    sig_up = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd0;\n    sig_up = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    sig_rst = 1'd0;\n    sig_en = 1'd0;\n    sig_up = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_q !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=10 after q expected=%0d actual=%0d\", 4'd0, sig_q);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_q = sig_q;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_q !== saved_q) begin\n      $display(\"SPEC2RTL_FAIL case=10 synchronous reset between edges changed q: expected=%0d actual=%0d\", saved_q, sig_q);\n      $finish;\n    end\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "dem_len_xuong_4bit",
+      "flywheel",
+      "sequential"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-005323-p_o3rza3",
+    "name": "cong_bao_hoa8",
+    "module_name": "cong_bao_hoa8",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Combinational Logic",
+    "spec": "Tạo module cong_bao_hoa8 kiểu mạch tổ hợp. Hai ngõ vào a, b không dấu 8 bit; ngõ ra y 8 bit bằng a + b, nếu tổng vượt 255 thì bão hòa giữ y = 255.",
+    "spec_vi": "Tạo module cong_bao_hoa8 kiểu mạch tổ hợp. Hai ngõ vào a, b không dấu 8 bit; ngõ ra y 8 bit bằng a + b, nếu tổng vượt 255 thì bão hòa giữ y = 255.",
+    "ports": [
+      {
+        "name": "a",
+        "direction": "input",
+        "width": 8
+      },
+      {
+        "name": "b",
+        "direction": "input",
+        "width": 8
+      },
+      {
+        "name": "y",
+        "direction": "output",
+        "width": 8
+      }
+    ],
+    "has_parameters": true,
+    "is_sequential": false,
+    "clock_edge": null,
+    "reset_type": "none",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 24,
+      "registers": 0,
+      "pins": 24,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": false,
+      "status": "not_evaluated",
+      "report": "cong_bao_hoa8.sta.summary"
+    },
+    "code_sha256": "60a782bc54ebd999de2a78e682e3e65a154ed762af9c54eed99a0c1468e6d662",
+    "golden_rtl": "module cong_bao_hoa8 #(parameter W=8)(input [W-1:0] a, b, output [W-1:0] y);\nassign y = (a > (255 - b)) ? 255 : a + b;\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_cong_bao_hoa8;\n  reg [7:0] sig_a;\n  reg [7:0] sig_b;\n  wire [7:0] sig_y;\n  cong_bao_hoa8 dut(.a(sig_a), .b(sig_b), .y(sig_y));\n  initial begin\n    $dumpfile(\"cong_bao_hoa8.vcd\");\n    $dumpvars(0, tb_cong_bao_hoa8);\n    sig_a = 8'd0;\n    sig_b = 8'd0;\n    #2;\n    if (sig_y !== 8'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after y expected=%0d actual=%0d\", 8'd0, sig_y);\n      $finish;\n    end\n    sig_a = 8'd127;\n    sig_b = 8'd128;\n    #2;\n    if (sig_y !== 8'd255) begin\n      $display(\"SPEC2RTL_FAIL case=2 after y expected=%0d actual=%0d\", 8'd255, sig_y);\n      $finish;\n    end\n    sig_a = 8'd100;\n    sig_b = 8'd150;\n    #2;\n    if (sig_y !== 8'd250) begin\n      $display(\"SPEC2RTL_FAIL case=3 after y expected=%0d actual=%0d\", 8'd250, sig_y);\n      $finish;\n    end\n    sig_a = 8'd255;\n    sig_b = 8'd1;\n    #2;\n    if (sig_y !== 8'd255) begin\n      $display(\"SPEC2RTL_FAIL case=4 after y expected=%0d actual=%0d\", 8'd255, sig_y);\n      $finish;\n    end\n    sig_a = 8'd10;\n    sig_b = 8'd20;\n    #2;\n    if (sig_y !== 8'd30) begin\n      $display(\"SPEC2RTL_FAIL case=5 after y expected=%0d actual=%0d\", 8'd30, sig_y);\n      $finish;\n    end\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "cong_bao_hoa8",
+      "flywheel",
+      "combinational"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-072434-mn8r2n5m",
+    "name": "may_ban_nuoc",
+    "module_name": "may_ban_nuoc",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Sequential",
+    "spec": "Tạo module may_ban_nuoc kiểu FSM tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa về trạng thái 0 đồng. Ngõ vào coin 2 bit (00: không bỏ tiền, 01: bỏ 5k, 10: bỏ 10k). Giá 1 lon nước là 15k. Khi tổng tiền đạt 15k thì bật dispense=1, change=0 và quay về 0 đồng; nếu đạt 20k thì bật dispense=1, change=1 (thối 5k) và quay về 0 đồng; chưa đủ 15k thì dispense=0, change=0.",
+    "spec_vi": "Tạo module may_ban_nuoc kiểu FSM tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa về trạng thái 0 đồng. Ngõ vào coin 2 bit (00: không bỏ tiền, 01: bỏ 5k, 10: bỏ 10k). Giá 1 lon nước là 15k. Khi tổng tiền đạt 15k thì bật dispense=1, change=0 và quay về 0 đồng; nếu đạt 20k thì bật dispense=1, change=1 (thối 5k) và quay về 0 đồng; chưa đủ 15k thì dispense=0, change=0.",
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "rst",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "coin",
+        "direction": "input",
+        "width": 2
+      },
+      {
+        "name": "dispense",
+        "direction": "output",
+        "width": 1
+      },
+      {
+        "name": "change",
+        "direction": "output",
+        "width": 1
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": true,
+    "clock_edge": "posedge",
+    "reset_type": "sync_high",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 14,
+      "registers": 6,
+      "pins": 6,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": true,
+      "status": "reported_slacks_nonnegative",
+      "report": "may_ban_nuoc.sta.summary",
+      "worst_reported_slack_ns": 0.65,
+      "fmax_mhz": 336.81,
+      "restricted_fmax_mhz": 336.81
+    },
+    "code_sha256": "959a1180a52362083ec4e0f12a7b69b4e1ec0fe6a901255780c24778007b0930",
+    "golden_rtl": "module may_ban_nuoc(\n    input wire clk,\n    input wire rst,\n    input wire [1:0] coin,\n    output reg dispense,\n    output reg change\n);\nreg [4:0] acc, add_val, next_tot;\nreg [1:0] state;\nlocalparam S0 = 2'd0, S1 = 2'd1;\n\nalways @(*) begin\n    case (coin)\n        2'b01: add_val = 5'd5;\n        2'b10: add_val = 5'd10;\n        default: add_val = 5'd0;\n    endcase\n    next_tot = acc + add_val;\nend\n\nalways @(posedge clk) begin\n    if (rst) begin\n        acc <= 5'd0;\n        dispense <= 1'b0;\n        change <= 1'b0;\n        state <= S0;\n    end else begin\n        case (state)\n            S0: begin\n                if (next_tot >= 5'd15) begin\n                    acc <= 5'd0;\n                    dispense <= 1'b1;\n                    change <= (next_tot > 5'd15) ? 1'b1 : 1'b0;\n                    state <= S0;\n                end else begin\n                    acc <= next_tot;\n                    dispense <= 1'b0;\n                    change <= 1'b0;\n                    state <= S0;\n                end\n            end\n            S1: begin\n                acc <= next_tot;\n                dispense <= 1'b0;\n                change <= 1'b0;\n                state <= S1;\n            end\n            default: state <= S0;\n        endcase\n    end\nend\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_may_ban_nuoc;\n  reg [1:0] sig_coin;\n  reg [0:0] sig_clk;\n  reg [0:0] sig_rst;\n  wire [0:0] sig_dispense;\n  wire [0:0] sig_change;\n  reg [0:0] saved_dispense;\n  reg [0:0] saved_change;\n  may_ban_nuoc dut(.coin(sig_coin), .clk(sig_clk), .rst(sig_rst), .dispense(sig_dispense), .change(sig_change));\n  initial begin\n    $dumpfile(\"may_ban_nuoc.vcd\");\n    $dumpvars(0, tb_may_ban_nuoc);\n    sig_clk = 0;\n    sig_coin = 2'd0;\n    sig_rst = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=3 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=3 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd0;\n    sig_rst = 1'd0;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=4 before dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 before change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=5 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=5 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=6 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=6 after change expected=%0d actual=%0d\", 1'd1, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd0;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=10 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=10 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=10 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=10 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=11 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=11 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=11 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=11 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "may_ban_nuoc",
+      "flywheel",
+      "sequential"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-100605-8ft_6na6",
+    "name": "may_ban_nuoc",
+    "module_name": "may_ban_nuoc",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Sequential",
+    "spec": "Tạo module may_ban_nuoc kiểu FSM tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa về trạng thái 0 đồng. Ngõ vào coin 2 bit (00: không bỏ tiền, 01: bỏ 5k, 10: bỏ 10k). Giá 1 lon nước là 15k. Khi tổng tiền đạt 15k thì bật dispense=1, change=0 và quay về 0 đồng; nếu đạt 20k thì bật dispense=1, change=1 (thối 5k) và quay về 0 đồng; chưa đủ 15k thì dispense=0, change=0.",
+    "spec_vi": "Tạo module may_ban_nuoc kiểu FSM tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa về trạng thái 0 đồng. Ngõ vào coin 2 bit (00: không bỏ tiền, 01: bỏ 5k, 10: bỏ 10k). Giá 1 lon nước là 15k. Khi tổng tiền đạt 15k thì bật dispense=1, change=0 và quay về 0 đồng; nếu đạt 20k thì bật dispense=1, change=1 (thối 5k) và quay về 0 đồng; chưa đủ 15k thì dispense=0, change=0.",
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "rst",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "coin",
+        "direction": "input",
+        "width": 2
+      },
+      {
+        "name": "dispense",
+        "direction": "output",
+        "width": 1
+      },
+      {
+        "name": "change",
+        "direction": "output",
+        "width": 1
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": true,
+    "clock_edge": "posedge",
+    "reset_type": "sync_high",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 16,
+      "registers": 6,
+      "pins": 6,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": true,
+      "status": "reported_slacks_nonnegative",
+      "report": "may_ban_nuoc.sta.summary",
+      "worst_reported_slack_ns": 0.215,
+      "fmax_mhz": 298.95,
+      "restricted_fmax_mhz": 298.95
+    },
+    "code_sha256": "09028a1dd2b04fe8edd465489beba846d304e0ab706c48ca7a37937766d9f836",
+    "golden_rtl": "module may_ban_nuoc(\n    input wire clk,\n    input wire rst,\n    input wire [1:0] coin,\n    output reg dispense,\n    output reg change\n);\nreg [4:0] acc, add_val, next_tot;\n\nalways @(*) begin\n    case (coin)\n        2'b01: add_val = 5'd5;\n        2'b10: add_val = 5'd10;\n        default: add_val = 5'd0;\n    endcase\n    next_tot = acc + add_val;\nend\n\nalways @(posedge clk) begin\n    if (rst) begin\n        acc <= 5'd0;\n        dispense <= 1'b0;\n        change <= 1'b0;\n    end else begin\n        if (next_tot >= 5'd15) begin\n            acc <= 5'd0;\n            dispense <= 1'b1;\n            change <= (next_tot > 5'd15) ? 1'b1 : 1'b0;\n        end else begin\n            acc <= next_tot;\n            dispense <= 1'b0;\n            change <= 1'b0;\n        end\n    end\nend\n\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_may_ban_nuoc;\n  reg [1:0] sig_coin;\n  reg [0:0] sig_clk;\n  reg [0:0] sig_rst;\n  wire [0:0] sig_dispense;\n  wire [0:0] sig_change;\n  reg [0:0] saved_dispense;\n  reg [0:0] saved_change;\n  may_ban_nuoc dut(.coin(sig_coin), .clk(sig_clk), .rst(sig_rst), .dispense(sig_dispense), .change(sig_change));\n  initial begin\n    $dumpfile(\"may_ban_nuoc.vcd\");\n    $dumpvars(0, tb_may_ban_nuoc);\n    sig_clk = 0;\n    sig_coin = 2'd0;\n    sig_rst = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=3 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=3 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd0;\n    sig_rst = 1'd0;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=4 before dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 before change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=5 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=5 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=6 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=6 after change expected=%0d actual=%0d\", 1'd1, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd0;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=10 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=10 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=10 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=10 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=11 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=11 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=11 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=11 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "may_ban_nuoc",
+      "flywheel",
+      "sequential"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-101833-8rlkxtpt",
+    "name": "alu_4bit",
+    "module_name": "alu_4bit",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Combinational Logic",
+    "spec": "Tạo khối alu_4bit kiểu mạch tổ hợp (không clock, không reset) gồm ngõ vào a 4 bit, b 4 bit, sel 2 bit và ngõ ra y 4 bit. Khi sel=0: y = a + b (lấy 4 bit thấp); sel=1: y = a - b (lấy 4 bit thấp); sel=2: y = a & b; sel=3: y = a ^ b.",
+    "spec_vi": "Tạo khối alu_4bit kiểu mạch tổ hợp (không clock, không reset) gồm ngõ vào a 4 bit, b 4 bit, sel 2 bit và ngõ ra y 4 bit. Khi sel=0: y = a + b (lấy 4 bit thấp); sel=1: y = a - b (lấy 4 bit thấp); sel=2: y = a & b; sel=3: y = a ^ b.",
+    "ports": [
+      {
+        "name": "a",
+        "direction": "input",
+        "width": 4
+      },
+      {
+        "name": "b",
+        "direction": "input",
+        "width": 4
+      },
+      {
+        "name": "sel",
+        "direction": "input",
+        "width": 2
+      },
+      {
+        "name": "y",
+        "direction": "output",
+        "width": 4
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": false,
+    "clock_edge": null,
+    "reset_type": "none",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 17,
+      "registers": 0,
+      "pins": 14,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": false,
+      "status": "not_evaluated",
+      "report": "alu_4bit.sta.summary"
+    },
+    "code_sha256": "3e1d1bbe957f887b3d256309f341fd5bbdbe9bf1a43df419b514bb3ca87b7d02",
+    "golden_rtl": "module alu_4bit (\n    input [3:0] a,\n    input [3:0] b,\n    input [1:0] sel,\n    output [3:0] y\n);\n    reg [3:0] y_reg;\n\n    always @(*) begin\n        case (sel)\n            2'b00: y_reg = a + b;\n            2'b01: y_reg = a - b;\n            2'b10: y_reg = a & b;\n            2'b11: y_reg = a ^ b;\n            default: y_reg = a + b;\n        endcase\n    end\n\n    assign y = y_reg;\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_alu_4bit;\n  reg [3:0] sig_a;\n  reg [3:0] sig_b;\n  reg [1:0] sig_sel;\n  wire [3:0] sig_y;\n  alu_4bit dut(.a(sig_a), .b(sig_b), .sel(sig_sel), .y(sig_y));\n  initial begin\n    $dumpfile(\"alu_4bit.vcd\");\n    $dumpvars(0, tb_alu_4bit);\n    sig_a = 4'd0;\n    sig_b = 4'd0;\n    sig_sel = 2'd0;\n    #2;\n    if (sig_y !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after y expected=%0d actual=%0d\", 4'd0, sig_y);\n      $finish;\n    end\n    sig_a = 4'd10;\n    sig_b = 4'd5;\n    sig_sel = 2'd0;\n    #2;\n    if (sig_y !== 4'd15) begin\n      $display(\"SPEC2RTL_FAIL case=2 after y expected=%0d actual=%0d\", 4'd15, sig_y);\n      $finish;\n    end\n    sig_a = 4'd10;\n    sig_b = 4'd5;\n    sig_sel = 2'd1;\n    #2;\n    if (sig_y !== 4'd5) begin\n      $display(\"SPEC2RTL_FAIL case=3 after y expected=%0d actual=%0d\", 4'd5, sig_y);\n      $finish;\n    end\n    sig_a = 4'd10;\n    sig_b = 4'd5;\n    sig_sel = 2'd2;\n    #2;\n    if (sig_y !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after y expected=%0d actual=%0d\", 4'd0, sig_y);\n      $finish;\n    end\n    sig_a = 4'd10;\n    sig_b = 4'd5;\n    sig_sel = 2'd3;\n    #2;\n    if (sig_y !== 4'd15) begin\n      $display(\"SPEC2RTL_FAIL case=5 after y expected=%0d actual=%0d\", 4'd15, sig_y);\n      $finish;\n    end\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "alu_4bit",
+      "flywheel",
+      "combinational"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-102518-hhwpvt22",
+    "name": "may_ban_nuoc",
+    "module_name": "may_ban_nuoc",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Sequential",
+    "spec": "Tạo module may_ban_nuoc kiểu FSM tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa về trạng thái 0 đồng. Ngõ vào coin 2 bit (00: không bỏ tiền, 01: bỏ 5k, 10: bỏ 10k). Giá 1 lon nước là 15k. Khi tổng tiền đạt 15k thì bật dispense=1, change=0 và quay về 0 đồng; nếu đạt 20k thì bật dispense=1, change=1 (thối 5k) và quay về 0 đồng; chưa đủ 15k thì dispense=0, change=0.",
+    "spec_vi": "Tạo module may_ban_nuoc kiểu FSM tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa về trạng thái 0 đồng. Ngõ vào coin 2 bit (00: không bỏ tiền, 01: bỏ 5k, 10: bỏ 10k). Giá 1 lon nước là 15k. Khi tổng tiền đạt 15k thì bật dispense=1, change=0 và quay về 0 đồng; nếu đạt 20k thì bật dispense=1, change=1 (thối 5k) và quay về 0 đồng; chưa đủ 15k thì dispense=0, change=0.",
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "rst",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "coin",
+        "direction": "input",
+        "width": 2
+      },
+      {
+        "name": "dispense",
+        "direction": "output",
+        "width": 1
+      },
+      {
+        "name": "change",
+        "direction": "output",
+        "width": 1
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": true,
+    "clock_edge": "posedge",
+    "reset_type": "sync_high",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 17,
+      "registers": 6,
+      "pins": 6,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": true,
+      "status": "reported_slacks_nonnegative",
+      "report": "may_ban_nuoc.sta.summary",
+      "worst_reported_slack_ns": 0.215,
+      "fmax_mhz": 300.75,
+      "restricted_fmax_mhz": 300.75
+    },
+    "code_sha256": "85b524a9efebddf8776d3aefebda3897c666c8a831c9ef5aa0bc2d1dc6fe3585",
+    "golden_rtl": "module may_ban_nuoc(\n    input wire clk,\n    input wire rst,\n    input wire [1:0] coin,\n    output reg dispense,\n    output reg change\n);\nreg [4:0] acc, add_val, next_tot;\nreg [1:0] state;\nlocalparam S0 = 2'd0, S1 = 2'd1, S2 = 2'd2, S3 = 2'd3;\n\nalways @(*) begin\n    case (coin)\n        2'b01: add_val = 5'd5;\n        2'b10: add_val = 5'd10;\n        default: add_val = 5'd0;\n    endcase\n    next_tot = acc + add_val;\nend\n\nalways @(posedge clk) begin\n    if (rst) begin\n        acc <= 5'd0;\n        dispense <= 1'b0;\n        change <= 1'b0;\n        state <= S0;\n    end else begin\n        case (state)\n            S0: begin\n                if (next_tot >= 5'd20) begin\n                    acc <= 5'd0;\n                    dispense <= 1'b1;\n                    change <= 1'b1;\n                    state <= S0;\n                end else if (next_tot >= 5'd15) begin\n                    acc <= 5'd0;\n                    dispense <= 1'b1;\n                    change <= 1'b0;\n                    state <= S0;\n                end else begin\n                    acc <= next_tot;\n                    dispense <= 1'b0;\n                    change <= 1'b0;\n                    state <= S0;\n                end\n            end\n            default: state <= S0;\n        endcase\n    end\nend\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_may_ban_nuoc;\n  reg [1:0] sig_coin;\n  reg [0:0] sig_clk;\n  reg [0:0] sig_rst;\n  wire [0:0] sig_dispense;\n  wire [0:0] sig_change;\n  reg [0:0] saved_dispense;\n  reg [0:0] saved_change;\n  may_ban_nuoc dut(.coin(sig_coin), .clk(sig_clk), .rst(sig_rst), .dispense(sig_dispense), .change(sig_change));\n  initial begin\n    $dumpfile(\"may_ban_nuoc.vcd\");\n    $dumpvars(0, tb_may_ban_nuoc);\n    sig_clk = 0;\n    sig_coin = 2'd0;\n    sig_rst = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=1 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=2 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=3 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=3 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=3 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd0;\n    sig_rst = 1'd0;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=4 before dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 before change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=4 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=4 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=5 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=5 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=5 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=6 after dispense expected=%0d actual=%0d\", 1'd1, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd1) begin\n      $display(\"SPEC2RTL_FAIL case=6 after change expected=%0d actual=%0d\", 1'd1, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=6 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd1;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=7 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd0;\n    sig_rst = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=8 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=8 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    sig_coin = 2'd2;\n    sig_rst = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_dispense !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after dispense expected=%0d actual=%0d\", 1'd0, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== 1'd0) begin\n      $display(\"SPEC2RTL_FAIL case=9 after change expected=%0d actual=%0d\", 1'd0, sig_change);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    saved_dispense = sig_dispense;\n    saved_change = sig_change;\n    sig_rst = ~sig_rst; #1;\n    sig_rst = ~sig_rst; #1;\n    if (sig_dispense !== saved_dispense) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed dispense: expected=%0d actual=%0d\", saved_dispense, sig_dispense);\n      $finish;\n    end\n    if (sig_change !== saved_change) begin\n      $display(\"SPEC2RTL_FAIL case=9 synchronous reset between edges changed change: expected=%0d actual=%0d\", saved_change, sig_change);\n      $finish;\n    end\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "may_ban_nuoc",
+      "flywheel",
+      "sequential"
+    ]
+  },
+  {
+    "id": "flywheel_design-20261128-102912-kq8pdqte",
+    "name": "dem_async_rstn",
+    "module_name": "dem_async_rstn",
+    "source": "Spec2RTL Flywheel Verified",
+    "category": "Sequential",
+    "spec": "Thiết kế bộ đếm 4 bit tên dem_async_rstn tại cạnh lên clk 50 MHz, có reset bất đồng bộ tích cực mức thấp rst_n và ngõ cho phép en. Khi rst_n=0 thì q 4 bit về 0 ngay lập tức không chờ clk; tại cạnh lên clk nếu en=1 thì q tăng 1, en=0 giữ nguyên.",
+    "spec_vi": "Thiết kế bộ đếm 4 bit tên dem_async_rstn tại cạnh lên clk 50 MHz, có reset bất đồng bộ tích cực mức thấp rst_n và ngõ cho phép en. Khi rst_n=0 thì q 4 bit về 0 ngay lập tức không chờ clk; tại cạnh lên clk nếu en=1 thì q tăng 1, en=0 giữ nguyên.",
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "rst_n",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "en",
+        "direction": "input",
+        "width": 1
+      },
+      {
+        "name": "count",
+        "direction": "output",
+        "width": 4
+      }
+    ],
+    "has_parameters": false,
+    "is_sequential": true,
+    "clock_edge": "posedge",
+    "reset_type": "none",
+    "iverilog_verified": true,
+    "quartus_verified": true,
+    "ppa": {
+      "source": "Quartus II Analysis & Synthesis",
+      "logic_elements": 5,
+      "registers": 4,
+      "pins": 7,
+      "memory_bits": 0,
+      "dsp_blocks": 0
+    },
+    "timing": {
+      "constraints_supplied": true,
+      "status": "reported_slacks_nonnegative",
+      "report": "dem_async_rstn.sta.summary",
+      "worst_reported_slack_ns": 0.215,
+      "fmax_mhz": 588.58,
+      "restricted_fmax_mhz": 420.17
+    },
+    "code_sha256": "2c0eff4e11edf52b03549d8994eef8bf4a8d3041116878787f2953be7d7ad4d9",
+    "golden_rtl": "module dem_async_rstn(\n    input wire clk,\n    input wire rst_n,\n    input wire en,\n    output reg [3:0] count\n);\nalways @(posedge clk or negedge rst_n) begin\n    if (!rst_n)\n        count <= 4'd0;\n    else if (en)\n        count <= count + 4'd1;\nend\nendmodule\n",
+    "golden_tb": "`timescale 1ns/1ps\nmodule tb_dem_async_rstn;\n  reg [0:0] sig_clk;\n  reg [0:0] sig_rst_n;\n  reg [0:0] sig_en;\n  wire [3:0] sig_count;\n  dem_async_rstn dut(.clk(sig_clk), .rst_n(sig_rst_n), .en(sig_en), .count(sig_count));\n  initial begin\n    $dumpfile(\"dem_async_rstn.vcd\");\n    $dumpvars(0, tb_dem_async_rstn);\n    sig_clk = 0;\n    sig_rst_n = 1'd0;\n    sig_en = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=1 after count expected=%0d actual=%0d\", 4'd0, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    sig_rst_n = 1'd1;\n    sig_en = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=2 after count expected=%0d actual=%0d\", 4'd0, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    sig_rst_n = 1'd1;\n    sig_en = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd1) begin\n      $display(\"SPEC2RTL_FAIL case=3 after count expected=%0d actual=%0d\", 4'd1, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    sig_rst_n = 1'd1;\n    sig_en = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd2) begin\n      $display(\"SPEC2RTL_FAIL case=4 after count expected=%0d actual=%0d\", 4'd2, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    sig_rst_n = 1'd1;\n    sig_en = 1'd0;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd2) begin\n      $display(\"SPEC2RTL_FAIL case=5 after count expected=%0d actual=%0d\", 4'd2, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    sig_rst_n = 1'd1;\n    sig_en = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd3) begin\n      $display(\"SPEC2RTL_FAIL case=6 after count expected=%0d actual=%0d\", 4'd3, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    sig_rst_n = 1'd0;\n    sig_en = 1'd1;\n    #2;\n    sig_clk = 1;\n    #2;\n    if (sig_count !== 4'd0) begin\n      $display(\"SPEC2RTL_FAIL case=7 after count expected=%0d actual=%0d\", 4'd0, sig_count);\n      $finish;\n    end\n    sig_clk = 0;\n    #2;\n    $display(\"SPEC2RTL_PASS\");\n    $finish;\n  end\nendmodule\n",
+    "keywords": [
+      "dem_async_rstn",
+      "flywheel",
+      "sequential"
     ]
   }
 ]

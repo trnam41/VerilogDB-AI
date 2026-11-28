@@ -35,8 +35,11 @@ class VerilogLinter:
         KhoiCong = KhopMod.group(3) or ""
 
         ThamSo = {}
-        for pm in re.finditer(r"\bparameter\b(?:\s+\w+)?\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+)", MaSach):
-            ThamSo[pm.group(1)] = int(pm.group(2))
+        for p_decl in re.finditer(r"\b(?:parameter|localparam)\b(?:\s+(?:integer|signed|unsigned|\[\s*[^]]+\]))?\s*([^;)]+)", MaSach):
+            for cap in p_decl.group(1).split(","):
+                pm = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+)\b", cap)
+                if pm:
+                    ThamSo[pm.group(1)] = int(pm.group(2))
 
         def tinh_do_rong(msb_s, lsb_s):
             if msb_s is None or lsb_s is None:
@@ -74,7 +77,11 @@ class VerilogLinter:
                         DoRongHienTai, MsbHienTai, LsbHienTai = 1, None, None
                     KhopTen = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=.*)?$", ConLai.strip())
                 else:
-                    KhopTen = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=.*)?$", Phan)
+                    ConLai = re.sub(r"\b(?:wire|reg|logic|signed|unsigned)\b", " ", Phan)
+                    KhopRongMoi = re.search(r"\[\s*([^:\]]+)\s*:\s*([^\]]+)\s*\]", ConLai)
+                    if KhopRongMoi:
+                        DoRongHienTai, MsbHienTai, LsbHienTai = tinh_do_rong(KhopRongMoi.group(1), KhopRongMoi.group(2))
+                    KhopTen = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=.*)?$", ConLai.strip())
 
                 if KhopTen and KhopTen.group(1).lower() not in TuKhoaCam:
                     TenCong = KhopTen.group(1)
@@ -126,17 +133,37 @@ class VerilogLinter:
         MaNguon = re.sub(r"\$display\s*\([^;]+;", SuaKyTuPhanTram, MaNguon)
         MaNguon = re.sub(r",\s*\)", r"\n)", MaNguon)
 
-        # Tự vá lỗi kinh điển của LLM: mở 'begin' trong 'function ... endfunction' nhưng quên đóng 'end'
-        def _sua_function_thieu_end(KhopFn):
+        # Tự vá lỗi kinh điển của LLM trong 'function ... endfunction':
+        # 1) Mở 'begin' nhưng quên đóng 'end'; 2) Nhiều câu lệnh trong thân hàm nhưng thiếu 'begin ... end' (Verilog-2001)
+        def _chuan_hoa_khoi_function(KhopFn):
             KhoiFn = KhopFn.group(0)
             SachFn = VerilogLinter.strip_comments(KhoiFn)
             SoBegin = len(re.findall(r"\bbegin\b", SachFn))
             SoEnd = len(re.findall(r"\bend\b", SachFn))
             if SoBegin == SoEnd + 1:
                 return re.sub(r"\bendfunction\b", "end\nendfunction", KhoiFn, count=1)
+            if SoBegin == SoEnd:
+                Dong = KhoiFn.splitlines()
+                ViTriThan = None
+                for idx_d, d in enumerate(Dong[1:], start=1):
+                    s = VerilogLinter.strip_comments(d).strip()
+                    if not s:
+                        continue
+                    if re.match(r"^(?:input|reg|integer|parameter|localparam|time|real)\b", s):
+                        continue
+                    ViTriThan = idx_d
+                    break
+                if ViTriThan is not None and ViTriThan < len(Dong) - 1:
+                    DongThanDau = VerilogLinter.strip_comments(Dong[ViTriThan]).strip()
+                    PhanThan = "\n".join(Dong[ViTriThan:-1])
+                    SachThan = VerilogLinter.strip_comments(PhanThan)
+                    NhieuCauLenh = (SachThan.count(";") >= 2) or bool(re.search(r"\b(?:for|if|case)\b", SachThan))
+                    if not DongThanDau.startswith("begin") and NhieuCauLenh:
+                        Moi = Dong[:ViTriThan] + ["  begin"] + Dong[ViTriThan:-1] + ["  end", Dong[-1]]
+                        return "\n".join(Moi)
             return KhoiFn
 
-        MaNguon = re.sub(r"\bfunction\b.*?\bendfunction\b", _sua_function_thieu_end, MaNguon, flags=re.S)
+        MaNguon = re.sub(r"\bfunction\b.*?\bendfunction\b", _chuan_hoa_khoi_function, MaNguon, flags=re.S)
 
         if normalize_sv:
             MaNguon = re.sub(r"\balways_comb\b", "always @(*)", MaNguon)
@@ -265,6 +292,36 @@ class VerilogLinter:
         # 3. Kiểm tra cú pháp SystemVerilog không tương thích Quartus II 13.0sp1
         if re.search(r"\b(?:always_ff|always_comb|always_latch|logic|typedef|enum)\b", MaSach):
             CanhBao.append("SystemVerilog keywords detected (logic/always_ff/always_comb/enum); Quartus II 13.0sp1 requires strict Verilog-2001.")
+
+        # 3.5. Phát hiện so sánh tràn độ rộng vô nghĩa (VD: biến 8-bit y so sánh y > 255 hoặc y >= 256)
+        _, DanhSachCong = VerilogLinter.parse_module_ports(MaNguon)
+        BangRong = {c["name"]: c["width"] for c in DanhSachCong if 1 <= c["width"] <= 32}
+        for reg_decl in re.finditer(r"\b(?:reg|wire)\b(?!\s+signed)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*([^;]+);", MaSach):
+            w_decl = abs(int(reg_decl.group(1)) - int(reg_decl.group(2))) + 1
+            if 1 <= w_decl <= 32:
+                for phan_ten in reg_decl.group(3).split(","):
+                    mt = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)", phan_ten)
+                    if mt:
+                        BangRong[mt.group(1)] = w_decl
+        for ten_bien, w_b in BangRong.items():
+            max_val = (1 << w_b) - 1
+            for cmp_m in re.finditer(r"\b" + re.escape(ten_bien) + r"\s*(>|>=)\s*(\d+)\b", MaSach):
+                op_c, lim_v = cmp_m.group(1), int(cmp_m.group(2))
+                if (op_c == ">" and lim_v >= max_val) or (op_c == ">=" and lim_v > max_val):
+                    CanhBao.append(
+                        f"Impossible unsigned comparison '{ten_bien} {op_c} {lim_v}' on {w_b}-bit signal (max is {max_val}); "
+                        f"use a ({w_b + 1})-bit wire for addition overflow detection."
+                    )
+
+        # 3.6. Phát hiện cổng input treo / không được đọc trong thân module
+        KhopDauMod = re.search(r"\bmodule\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:#\s*\([^;]*?\))?\s*\(.*?\)\s*;", MaSach, flags=re.S)
+        if KhopDauMod and DanhSachCong:
+            ThanSauHeader = MaSach[KhopDauMod.end():]
+            BoQuaUnused = set((contract or {}).get("unused_inputs") or [])
+            for c in DanhSachCong:
+                if c["direction"] == "input" and c["name"] not in BoQuaUnused:
+                    if not re.search(r"\b" + re.escape(c["name"]) + r"\b", ThanSauHeader):
+                        CanhBao.append(f"Unused/dangling input port '{c['name']}' is never read in module body.")
 
         # 4. Kiểm tra khớp kiểu reset với Contract (nếu có)
         if isinstance(contract, dict):

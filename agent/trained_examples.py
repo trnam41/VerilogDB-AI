@@ -30,10 +30,12 @@ ALIASES = {
     "sipo_reg": ("thanh ghi dịch nối tiếp sang song song", "serial to parallel"),
     "fsm_seq_1011": ("phát hiện chuỗi bit nối tiếp 1011", "chuỗi 1011"),
     "fsm_seq_101": ("phát hiện chuỗi bit nối tiếp 101", "chuỗi 101"),
+    "vending_fsm": ("máy bán hàng", "máy bán nước", "vending machine", "thối tiền", "dispense"),
 }
 
 
 def words(text):
+    text = re.sub(r"([a-zA-Zà-ỹÀ-ỸđĐ])(\d)", r"\1 \2", str(text))
     text = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
     return re.findall(r"[a-z0-9]+", "".join(c for c in text if not unicodedata.combining(c)))
 

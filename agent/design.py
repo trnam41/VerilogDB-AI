@@ -13,7 +13,14 @@ import sys
 import tempfile
 import time
 
-from design_contract import PLAN, reconcile_combinational_oracle, record_sync_reset, render_testbench, validate_contract
+from design_contract import (
+    PLAN,
+    reconcile_combinational_oracle,
+    reconcile_sequential_oracle,
+    record_sync_reset,
+    render_testbench,
+    validate_contract,
+)
 from flywheel import record_verified_run
 from local_api import checkpoint_path, serve
 from model_flow import ROOT, INSTRUCTION, OutputLimitError, api_generate, configure_console, evaluate, make_prompt, retrieve, write_json
@@ -34,8 +41,12 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
     answered = set()
     while failures < 4:
         attempt += 1
+        plan_temp = 0.0 if failures == 0 else min(0.55, 0.22 * failures)
         try:
-            reply, usage = generate(prompt + correction, instructions, True)
+            try:
+                reply, usage = generate(prompt + correction, instructions, True, temperature=plan_temp)
+            except TypeError:
+                reply, usage = generate(prompt + correction, instructions, True)
         except OutputLimitError as err:
             failures += 1
             (run / f"plan-{attempt}.txt").write_text(str(err), encoding="utf-8")
@@ -65,7 +76,11 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
                 questions = [q for q in questions if q.casefold().strip(" ?.") not in answered]
                 if not questions:
                     failures += 1
-                    correction = "\nUse the latest answer already provided. Do not ask the same question again."
+                    correction = (
+                        "\nDo NOT repeat already-answered questions: "
+                        + json.dumps(sorted(answered), ensure_ascii=False)
+                        + ". Ask ONE new concrete question about missing inputs/thresholds/outputs, or return the complete design JSON."
+                    )
                     continue
                 write_json(run / "questions.json", questions)
                 print("\n".join(questions), flush=True)
@@ -85,6 +100,23 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
                 correction = ""
                 failures = 0
                 continue
+            # Normalize port width maps if the planner nested metadata objects like {"clk": {"name":"clk","mhz":50}}
+            if isinstance(plan, dict):
+                for pgroup in ("inputs", "outputs"):
+                    pmap = plan.get(pgroup)
+                    if isinstance(pmap, dict):
+                        for pname, pval in list(pmap.items()):
+                            if isinstance(pval, dict):
+                                if pgroup == "inputs" and not plan.get("clock") and pval.get("edge") and re.search(r"clk|clock", pname, re.I):
+                                    plan["clock"] = {
+                                        "name": pname,
+                                        "edge": pval.get("edge", "posedge"),
+                                        "mhz": pval.get("mhz"),
+                                    }
+                                w_guess = pval.get("width", 1)
+                                pmap[pname] = w_guess if isinstance(w_guess, int) and w_guess >= 1 else 1
+                            elif isinstance(pval, str) and pval.strip().isdigit():
+                                pmap[pname] = int(pval.strip())
             # A newly powered sequential DUT has no known state until its first edge.
             # Drop only the planner's guessed pre-edge observation, preserving every post-edge check.
             if isinstance(plan, dict) and plan.get("clock") and isinstance(plan.get("cases"), list) and plan["cases"]:
@@ -117,7 +149,28 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
                 for item in plan["cases"]:
                     if isinstance(item, dict) and isinstance(item.get("in"), dict) and clk_port in item["in"] and clk_port not in plan.get("outputs", {}):
                         item["in"].pop(clk_port, None)
-                if not plan.get("asynchronous_reset") and len(plan["cases"]) > 2:
+                record_sync_reset(plan, prompt)
+                # Prune phantom unused inputs invented by the planner from template examples (never named in prompt & constant across all cases)
+                rst_ports = {plan.get("synchronous_reset")}
+                if isinstance(plan.get("asynchronous_reset"), dict):
+                    rst_ports.add(plan["asynchronous_reset"].get("name"))
+                for in_p in list((plan.get("inputs") or {}).keys()):
+                    if in_p == clk_port or in_p in rst_ports or len(plan["inputs"]) <= 1:
+                        continue
+                    if not re.search(r"\b" + re.escape(in_p) + r"\b", prompt, re.I):
+                        vals_seen = {
+                            cs["in"].get(in_p)
+                            for cs in plan["cases"]
+                            if isinstance(cs, dict) and isinstance(cs.get("in"), dict) and in_p in cs["in"]
+                        }
+                        if len(vals_seen) <= 1:
+                            plan["inputs"].pop(in_p, None)
+                            for cs in plan["cases"]:
+                                if isinstance(cs, dict) and isinstance(cs.get("in"), dict):
+                                    cs["in"].pop(in_p, None)
+                if reconcile_sequential_oracle(plan, prompt):
+                    report["oracle_reconciled"] = True
+                elif not plan.get("asynchronous_reset") and len(plan["cases"]) > 2:
                     cleaned_cases = [plan["cases"][0]]
                     for idx in range(1, len(plan["cases"])):
                         cur = plan["cases"][idx]
@@ -136,8 +189,14 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
             return plan, prompt
         except ValueError as err:
             failures += 1
-            correction = (f"\nFix the JSON plan (do NOT ask questions; return the corrected design JSON). "
-                          f"Validator error: {err}\nPrevious output:\n{reply[:7000]}")
+            brief_prev = reply[:600]
+            if isinstance(locals().get("plan"), dict):
+                header_preview = {k: plan.get(k) for k in ("top", "inputs", "outputs", "clock", "synchronous_reset")}
+                brief_prev = json.dumps(header_preview, ensure_ascii=False)
+            correction = (
+                f"\nFix the JSON plan (do NOT ask questions; return the complete corrected design JSON with integer port widths). "
+                f"Validator error: {err}\nPrevious header: {brief_prev}"
+            )
     raise ValueError("Mô hình trả về bốn phản hồi không dùng được. Các câu trả lời đã được lưu tại "
                      + str(run / "request.txt"))
 
@@ -182,7 +241,8 @@ def main(argv=None):
             prompt = input("Bạn muốn tạo mạch gì? ")
         except EOFError:
             p.error("Cần nhập --prompt hoặc --spec.")
-    if not prompt.strip():
+    prompt = re.sub(r"^(?:\s*(?:Bạn muốn tạo mạch gì\??|Bổ sung yêu cầu:?)\s*)+", "", prompt, flags=re.I).strip()
+    if not prompt:
         p.error("Yêu cầu trống.")
     if args.ask_key:
         os.environ["OPENAI_API_KEY"] = getpass.getpass("OpenAI API key: ").strip()
@@ -274,8 +334,8 @@ def main(argv=None):
             seed = args.rtl.read_text(encoding="utf-8-sig") if args.rtl else None
             evaluate(
                 report,
-                lambda q, temperature=0.0: (
-                    generate(q, INSTRUCTION, temperature=temperature)
+                lambda q, temperature=0.0, adapter_scale=1.0: (
+                    generate(q, INSTRUCTION, temperature=temperature, adapter_scale=adapter_scale)
                     if mode == "qwen-rag"
                     else generate(q, INSTRUCTION)
                 ),

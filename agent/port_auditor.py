@@ -20,7 +20,7 @@ class PortAuditor:
             MaRtl = TepTin.read()
         _, DanhSachCongRtl = VerilogLinter.parse_module_ports(MaRtl)
         CongRtl = {
-            c["name"].lower(): {"name": c["name"], "dir": c["direction"], "width": c["width"]}
+            c["name"]: {"name": c["name"], "dir": c["direction"], "width": c["width"]}
             for c in DanhSachCongRtl
         }
 
@@ -30,7 +30,7 @@ class PortAuditor:
             with open(DuongDanBsf, "r", encoding="utf-8", errors="replace") as TepTin:
                 NoiDungBsf = TepTin.read()
             for Ten in re.findall(r'\(text\s+"([A-Za-z0-9_]+)(?:\[.*?\])?"', NoiDungBsf):
-                CongBsf.add(Ten.lower())
+                CongBsf.add(Ten)
 
         # 3. Trích xuất chân tín hiệu từ sơ đồ BDF
         ChanBdf = set()
@@ -38,7 +38,7 @@ class PortAuditor:
             with open(DuongDanBdf, "r", encoding="utf-8", errors="replace") as TepTin:
                 NoiDungBdf = TepTin.read()
             for KhopChan in re.finditer(r'\(pin\s*\n\s*\((?:input|output)\)\s*.*?\n\s*\(text\s+"(?:INPUT|OUTPUT)".*?\n\s*\(text\s+"([A-Za-z0-9_]+)', NoiDungBdf, re.DOTALL):
-                ChanBdf.add(KhopChan.group(1).lower())
+                ChanBdf.add(KhopChan.group(1))
 
         DanhSachDong = []
         DanhSachDong.append("+-------------------------------------------------------------------------------+")
@@ -50,10 +50,10 @@ class PortAuditor:
         DatChuan = True
         for Cong in CongSpec:
             Ten = Cong["name"]
-            TenThuong = Ten.lower()
-            CoRtl = TenThuong in CongRtl
-            CoBsf = TenThuong in CongBsf
-            CoBdf = TenThuong in ChanBdf
+            InfoRtl = CongRtl.get(Ten)
+            CoRtl = bool(InfoRtl and InfoRtl["width"] == Cong["width"] and InfoRtl["dir"] == Cong["direction"])
+            CoBsf = Ten in CongBsf
+            CoBdf = Ten in ChanBdf
             Khop = CoRtl and CoBsf and CoBdf
             if not Khop:
                 DatChuan = False

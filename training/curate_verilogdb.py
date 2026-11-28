@@ -735,6 +735,41 @@ def curated_vietnamese_core_templates() -> list[dict]:
                 "endmodule\n"
             ),
         },
+        {
+            "id": "vdb_core_vending_15k",
+            "name": "vending_machine_15k",
+            "source": "VerilogDB Curated Core",
+            "category": "Control / FSM",
+            "spec": "Máy bán nước tự động FSM đồng bộ tại cạnh lên clk, reset đồng bộ rst=1 đưa tích lũy về 0, dispense=0, change=0. Ngõ vào coin[1:0] (00: 0, 01: 5k, 10: 10k). Giá 15k: khi tổng mới >= 15k thì chốt dispense=1, change=(tổng mới > 15k) và đưa tích lũy về 0; chưa đủ 15k thì lưu tích lũy mới và dispense=0, change=0.",
+            "golden_rtl": (
+                "module vending_machine_15k(\n"
+                "    input wire clk,\n"
+                "    input wire rst,\n"
+                "    input wire [1:0] coin,\n"
+                "    output reg dispense,\n"
+                "    output reg change\n"
+                ");\n"
+                "reg [4:0] acc, add_val, next_tot;\n"
+                "always @(*) begin\n"
+                "    case (coin)\n"
+                "        2'b01: add_val = 5'd5;\n"
+                "        2'b10: add_val = 5'd10;\n"
+                "        default: add_val = 5'd0;\n"
+                "    endcase\n"
+                "    next_tot = acc + add_val;\n"
+                "end\n"
+                "always @(posedge clk) begin\n"
+                "    if (rst) begin\n"
+                "        acc <= 5'd0; dispense <= 1'b0; change <= 1'b0;\n"
+                "    end else if (next_tot >= 5'd15) begin\n"
+                "        acc <= 5'd0; dispense <= 1'b1; change <= (next_tot > 5'd15) ? 1'b1 : 1'b0;\n"
+                "    end else begin\n"
+                "        acc <= next_tot; dispense <= 1'b0; change <= 1'b0;\n"
+                "    end\n"
+                "end\n"
+                "endmodule\n"
+            ),
+        },
     ]
 
 

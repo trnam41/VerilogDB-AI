@@ -154,7 +154,8 @@ def extract_features(post, rows, rotate_names=False):
     def tok_fn(s):
         return post("/tokenize", {"content": s, "add_special": False, "parse_special": True})["tokens"]
 
-    digit_toks = set(tok_fn(" ".join(str(k) for k in range(129))))
+    # Protect multi-bit width literals (2..128) without dampening 1-bit logic constants (1'b0 / 1'b1)
+    width_toks = set(tok_fn(" ".join(str(k) for k in range(2, 129)) + " " + " ".join(f"={k}" for k in range(2, 129))))
 
     for i, r in enumerate(rows):
         if r.get("preformatted"):
@@ -185,12 +186,12 @@ def extract_features(post, rows, rotate_names=False):
             raise ValueError(f"Unexpected hidden shape {hidden.shape}, tokens {len(seq)}")
         xs.append(hidden[len(prefix) - 1 : -1].astype(np.float16))
         ys.extend(target)
-        # Higher KL anchor on numeric/identifier tokens so contextual widths (e.g. 7, 13, 23, 40) stay intact
+        # Higher KL anchor on width/identifier tokens so contextual widths (e.g. 7, 13, 23, 40) stay intact
         for tid in target:
-            if tid in digit_toks or tid in name_toks:
-                kl_weights.append(0.65)
+            if tid in width_toks or tid in name_toks:
+                kl_weights.append(0.60)
             else:
-                kl_weights.append(0.18)
+                kl_weights.append(0.12)
         if (i + 1) % 25 == 0:
             print(f"Encoded {i + 1}/{len(rows)}", flush=True)
     return (
@@ -255,37 +256,50 @@ def train(args):
 
     rng = np.random.default_rng(109)
     rank = args.rank
-    a = rng.normal(0, 0.002, (x_f32.shape[1], rank)).astype(np.float32)
+    a = rng.normal(0, 0.004, (x_f32.shape[1], rank)).astype(np.float32)
     b = np.zeros((rank, len(ids)), dtype=np.float32)
+
+    # AdamW state buffers for fast, accurate bilinear convergence
+    ma, va = np.zeros_like(a), np.zeros_like(a)
+    mb, vb = np.zeros_like(b), np.zeros_like(b)
+    beta1, beta2, eps, wd = 0.9, 0.999, 1e-8, 2e-4
+    step_t = 0
 
     best_nll = before_metrics["conditional_nll"]
     best_a, best_b = a.copy(), b.copy()
 
     batch_size = 192
-    n_epochs = 10
+    n_epochs = 14
     for epoch in range(n_epochs):
-        lr = 0.025 * (0.85 ** epoch)
+        # Cosine schedule from 3.5e-3 down to 5e-4
+        lr = 5e-4 + 0.5 * (3.5e-3 - 5e-4) * (1.0 + np.cos(np.pi * epoch / max(1, n_epochs - 1)))
         perm = rng.permutation(len(x_f32))
         for ix in np.array_split(perm, max(1, len(x_f32) // batch_size)):
+            step_t += 1
             h = x_f32[ix]
             latent = h @ a
             delta = latent @ b
-            # Keep zero-mean logit shift across vocabulary to prevent global bias drift
             delta = delta - delta.mean(1, keepdims=True)
             probs = softmax_np(base_train[ix] + delta)
 
-            # Target distribution = (1 - kl_w) * one_hot(y) + kl_w * p_base
             lam = kl_w[ix][:, None]
             grad_logits = probs - lam * base_probs_train[ix]
             grad_logits[np.arange(len(ix)), y[ix]] -= (1.0 - kl_w[ix])
             grad_logits = grad_logits - grad_logits.mean(1, keepdims=True)
             grad_logits /= len(ix)
 
-            ga = h.T @ (grad_logits @ b.T) + 1e-4 * a
-            gb = latent.T @ grad_logits + 1e-4 * b
-            a -= lr * ga / max(1.0, float(np.linalg.norm(ga)) / 2.5)
-            b -= lr * gb / max(1.0, float(np.linalg.norm(gb)) / 2.5)
-            # Zero-center B across candidate columns so unseen tokens stay neutral
+            ga = h.T @ (grad_logits @ b.T)
+            gb = latent.T @ grad_logits
+
+            ma = beta1 * ma + (1.0 - beta1) * ga
+            va = beta2 * va + (1.0 - beta2) * (ga * ga)
+            mb = beta1 * mb + (1.0 - beta1) * gb
+            vb = beta2 * vb + (1.0 - beta2) * (gb * gb)
+
+            bc1 = 1.0 - (beta1 ** step_t)
+            bc2 = 1.0 - (beta2 ** step_t)
+            a -= lr * ((ma / bc1) / (np.sqrt(va / bc2) + eps) + wd * a)
+            b -= lr * ((mb / bc1) / (np.sqrt(vb / bc2) + eps) + wd * b)
             b -= b.mean(1, keepdims=True)
 
         cur_delta_test = (xt_eval @ a) @ b
@@ -331,5 +345,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=HERE / "artifacts")
     parser.add_argument("--per-group", type=int, default=2, choices=range(1, 31))
-    parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--rank", type=int, default=24)
     train(parser.parse_args())

@@ -195,7 +195,17 @@ def local_generator(mode, path, layers, top):
 
 def extract_rtl(reply, top):
     fences = re.findall(r"```(?:verilog|systemverilog|sv)?\s*\n(.*?)```", reply, re.I | re.S)
-    code = (fences[0] if fences else reply).strip()
+    if fences:
+        code = fences[0].strip()
+    else:
+        # Handle trailing unmatched closing ``` + English prose after endmodule
+        raw = reply.split("```", 1)[0].strip()
+        m_mod = re.search(r"\bmodule\s+" + re.escape(top) + r"\b.*?\bendmodule\b", raw, flags=re.S)
+        no_cmt_raw = re.sub(r"//[^\n]*|/\*.*?\*/", "", raw, flags=re.S)
+        if m_mod and len(re.findall(r"\bendmodule\b", no_cmt_raw)) == 1:
+            code = m_mod.group(0).strip()
+        else:
+            code = raw
     code = VerilogLinter.sanitize_verilog_code(code, normalize_sv=True)
     clean = re.sub(r"//[^\n]*|/\*.*?\*/", "", code, flags=re.S)
     if re.findall(r"\bmodule\s+(\w+)", clean) != [top] or not re.search(r"\bendmodule\b", clean):
@@ -370,7 +380,7 @@ def reset_diagnostic(code, contract):
 
 
 def reflection_diagnostic(code: str, log: str, contract: dict | None = None) -> str:
-    """Combine contract port checks, reset checks, static VerilogLinter warnings, and reflection_db rules."""
+    """Combine contract port checks, failing-case trace, reset checks, static VerilogLinter warnings, and reflection_db rules."""
     notes = []
     if code and isinstance(contract, dict) and contract.get("inputs") and contract.get("outputs"):
         _, rtl_ports = VerilogLinter.parse_module_ports(code)
@@ -381,6 +391,32 @@ def reflection_diagnostic(code: str, log: str, contract: dict | None = None) -> 
                 f"Port interface mismatch! Declare EXACTLY inputs={contract['inputs']} and outputs={contract['outputs']} "
                 f"(your RTL declared inputs={rtl_in}, outputs={rtl_out}). Do NOT add undeclared clk/rst ports."
             )
+
+    # Inject exact chronological input/expected-output trace up to the failing case so the LLM sees the exact cycle latency
+    if log and isinstance(contract, dict) and isinstance(contract.get("cases"), list):
+        m_fail = re.search(r"SPEC2RTL_FAIL\s+case=(\d+)\s+(\w+)\s+(\w+)\s+expected=(\d+)\s+actual=(\S+)", log)
+        if m_fail:
+            fail_idx = int(m_fail.group(1))
+            cases = contract["cases"]
+            start = max(0, fail_idx - 6)
+            trace_lines = [f"Chronological trace up to failing case {fail_idx} (outputs must match immediately after that cycle's clock edge; do NOT add extra pipeline/intermediate delay states):"]
+            for ci in range(start, min(fail_idx, len(cases))):
+                c_item = cases[ci]
+                trace_lines.append(f"  case {ci + 1}: in={c_item.get('in')} -> expected out={c_item.get('out')}")
+            exp_val, act_val, sig_name = m_fail.group(4), m_fail.group(5), m_fail.group(3)
+            if exp_val == "1" and act_val == "0":
+                trace_lines.append(
+                    f"CRITICAL LATENCY FIX: '{sig_name}' was 0 instead of 1 right after case {fail_idx}'s clock edge. "
+                    f"Do NOT transition to an intermediate terminal state before asserting '{sig_name}'! "
+                    f"Assert '{sig_name} <= 1'b1' directly on the transition edge when the condition is met and reset state to idle in the same clock edge."
+                )
+            notes.append("\n".join(trace_lines))
+
+    if log and re.search(r"Numeric constant truncated|truncated to \d+ bits", log, re.I):
+        notes.append(
+            "Bit-width truncation detected in localparam/constant (e.g. assigning 4 to a 2-bit localparam wraps to 0!). "
+            "Widen state/localparam registers or remove unnecessary extra states."
+        )
 
     rst_note = reset_diagnostic(code, contract)
     if rst_note:
@@ -408,7 +444,9 @@ def reflection_diagnostic(code: str, log: str, contract: dict | None = None) -> 
 
 
 def _strip_rag_prefix(base_prompt: str) -> str:
-    if base_prompt.startswith("Reference implementations:\n") and "\n\nTop module: " in base_prompt:
+    # Keep compact reference implementations during repair so the model does not lose structural anchors;
+    # strip only when the prompt is overly long.
+    if len(base_prompt) > 4500 and base_prompt.startswith("Reference implementations:\n") and "\n\nTop module: " in base_prompt:
         return "Top module: " + base_prompt.split("\n\nTop module: ", 1)[1]
     return base_prompt.split("\nRelated implementation examples.", 1)[0]
 
@@ -426,10 +464,14 @@ def evaluate(result, generate, prompt, args, folder, tb, top, tb_top, initial_rt
         else:
             (attempt / "request.txt").write_text(prompt, encoding="utf-8")
             temp = 0.0 if index == 0 else min(0.45, 0.25 * index)
+            a_scale = 1.0 if index == 0 else (0.5 if index == 1 else 0.0)
             try:
-                reply, usage = generate(prompt, temperature=temp)
+                reply, usage = generate(prompt, temperature=temp, adapter_scale=a_scale)
             except TypeError:
-                reply, usage = generate(prompt)
+                try:
+                    reply, usage = generate(prompt, temperature=temp)
+                except TypeError:
+                    reply, usage = generate(prompt)
         (attempt / "response.txt").write_text(reply, encoding="utf-8")
         record = {"attempt": index + 1, "source": "supplied" if supplied else "model", "usage": usage}
         result["attempts"].append(record)
@@ -442,6 +484,11 @@ def evaluate(result, generate, prompt, args, folder, tb, top, tb_top, initial_rt
             reply = code
             rtl.write_text(code, encoding="utf-8")
             status, log = simulate(attempt, rtl, tb, tb_top)
+            if status == "passed" and contract:
+                lint_gate = VerilogLinter.lint_check(code, contract=contract)
+                if not lint_gate["valid"]:
+                    status = "failed"
+                    log = (log + "\nStatic contract/reset lint gate failed:\n" + "\n".join(lint_gate["issues"])).strip()
         record["status"] = result["status"] = status
         print(f"Lượt {index + 1}: {status}", flush=True)
         (attempt / "verification.log").write_text(log, encoding="utf-8")
@@ -504,15 +551,25 @@ def evaluate(result, generate, prompt, args, folder, tb, top, tb_top, initial_rt
         diagnosis = reflection_diagnostic(reply if status != "invalid_rtl" else "", log, contract)
         if diagnosis:
             (attempt / "diagnosis.txt").write_text(diagnosis, encoding="utf-8")
-        prompt = (
-            _strip_rag_prefix(base_prompt)
-            + "\nRepair this RTL:\n"
-            + reply[:12000]
-            + "\nVerification feedback:\n"
-            + log[-3000:]
-            + ("\n" + diagnosis if diagnosis else "")
-            + "\nReturn the complete corrected Verilog-2001 module."
-        )
+        if status == "invalid_rtl" or (index >= 1 and args.repairs >= 2):
+            # On invalid_rtl or final retry, drop broken prior text to break anchoring bias and regenerate cleanly
+            prompt = (
+                _strip_rag_prefix(base_prompt)
+                + "\nPrevious attempt failed with:\n"
+                + log[-1500:]
+                + ("\n" + diagnosis if diagnosis else "")
+                + "\nRewrite the complete Verilog-2001 module cleanly from scratch following the reference pattern and exact cycle trace above."
+            )
+        else:
+            prompt = (
+                _strip_rag_prefix(base_prompt)
+                + "\nRepair this RTL:\n"
+                + reply[:12000]
+                + "\nVerification feedback:\n"
+                + log[-3000:]
+                + ("\n" + diagnosis if diagnosis else "")
+                + "\nReturn the complete corrected Verilog-2001 module."
+            )
 
 
 def main(argv=None):
