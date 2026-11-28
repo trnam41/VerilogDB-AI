@@ -30,14 +30,14 @@ flowchart LR
 | Thành phần | Tệp | Số tham số | Dung lượng | Vai trò |
 | :--- | :--- | ---: | :---: | :--- |
 | **Base LLM** (`Qwen2.5-Coder-7B-Instruct`) | `qwen2.5-coder-7b-instruct-q4_k_m.gguf` | **7.615.616.512** (~7,62B) | 4,68 GB *(tải rời)* | Hiểu ngôn ngữ tự nhiên, lập JSON contract & sinh RTL |
-| **Output LoRA Adapter** (`rank = 16`) | `training/artifacts/rtl-output-lora.gguf` | **2.490.368** (~2,49M) | 4,98 MB | KL-anchored LoRA ép chuẩn Verilog-2001, reset & `<\|im_end\|>` |
-| **Bilingual Semantic RAG** (`SVD-96`) | `training/artifacts/semantic_rag_vecs.bin` | **579.744** (~0,58M) | 2,32 MB | Nhúng ngữ nghĩa song ngữ Việt–Anh chạy `< 5 ms` không cần GPU |
+| **Output LoRA Adapter** (`rank = 24`) | `training/artifacts/rtl-output-lora.gguf` | **3.735.552** (~3,74M) | 7,47 MB | KL-anchored LoRA ép chuẩn Verilog-2001, giao thức & `<\|im_end\|>` |
+| **Bilingual Semantic RAG** (`SVD-96`) | `training/artifacts/semantic_rag_vecs.bin` | **652.320** (~0,65M) | 2,61 MB | Nhúng ngữ nghĩa song ngữ Việt–Anh chạy `< 5 ms` không cần GPU |
 
 ### 2.2. Kho tri thức & Dữ liệu huấn luyện đã qua EDA Oracle
-- **Kho RAG `knowledge_base/hardware_db.json`**: **1.540 thiết kế chuẩn IEEE 1364-2001** (tổng hợp và lọc sạch từ *NVIDIA VerilogEval v2*, *OpenRTLSet Permissive Verified*, *HKUST RTLCoder-12k*, *RTLLM* và bộ lõi tiếng Việt).
+- **Kho RAG `knowledge_base/hardware_db.json`**: **2.296 thiết kế chuẩn IEEE 1364-2001** (tổng hợp, chuẩn hóa và lọc sạch từ *Dataset-1000-Clean tiếng Việt (ModelSim verified)*, *NVIDIA VerilogEval v2*, *OpenRTLSet Permissive Verified*, *HKUST RTLCoder-12k*, *RTLLM* và bộ lõi giao thức tiếng Việt).
   - **100%** biên dịch sạch qua `iverilog -g2005`, khử trùng lặp cấu trúc bằng `code_sha256`.
   - **100%** có đặc tả song ngữ Việt–Anh (`spec_vi` + `spec`) và nhãn cấu trúc (`is_sequential`, `clock_edge`, `reset_type`, `ppa`).
-- **Tập huấn luyện `training/data/`**: **3.646 thiết kế** (`3.208` train / `438` test giữ riêng độ rộng `7, 13, 23, 40 bit`), phủ 35 phép toán số học/bit và các họ tuần tự (Modulo Counter, Up/Down Counter, Serial Bit-1 Counter, Parallel Popcount, Async Active-Low Reset, SIPO Shift Register, Moore Sequence Detector FSM), **100% vượt qua testbench mô phỏng**.
+- **Tập huấn luyện `training/data/`**: **3.651 thiết kế tham số hóa** (`3.212` train / `439` test giữ riêng độ rộng `7, 13, 23, 40 bit`) kết hợp **102 mẫu tiếng Việt phân tầng** từ `dataset_1000_clean` (`clean_1000_lora.jsonl`), phủ 35 phép toán số học/bit, Counter, Popcount, Async Reset, Shift Register, Moore FSM, Máy bán hàng, UART TX 8-N-1, FIFO, MUX/Decoder, PWM, **100% vượt qua kiểm chứng mô phỏng**.
 
 ---
 
@@ -45,24 +45,24 @@ flowchart LR
 
 | Hạng mục đánh giá | Kết quả |
 | :--- | :--- |
-| **Độ chính xác token trên tập giữ riêng** (`2.212` ứng viên từ vựng) | **95,06%** (`NLL: 0.587 → 0.175`, `unseen_test_tokens = 0`) |
+| **Độ chính xác token trên tập giữ riêng** (`2.352` ứng viên từ vựng, `7.753` token test) | **99,19%** (`NLL: 0.609 → 0.038`, `unseen_test_tokens = 0`) |
 | **Sinh mạch lần đầu không sửa lỗi (`eval_generation.py --rag`)** | Base: `3/6 (50,0%)` · **Adapter LoRA + RAG: `5/6 (83,3%)`** |
-| **Bộ kiểm thử tự động (`agent/test_*.py`)** | **22/22 unit tests PASS** |
-| **End-to-End Quartus II — `BitCounter` (Tổ hợp đếm bit 1 song song 8-bit)** | **PASS Lượt 1** (`26,9s`) · `12 LEs`, `0 FFs`, `12 Pins` |
-| **End-to-End Quartus II — `bo_dem_mod12` (Tuần tự `50 MHz`)** | **PASS Lượt 1** · `7 LEs`, `4 FFs`, `Slack +0.215 ns`, `Fmax 576.04 MHz` |
+| **Bộ kiểm thử hồi quy & biên (`agent/test_*.py`)** | **48/48 unit tests PASS** |
+| **End-to-End Quartus II — `dem_bit1_8bit` (Tổ hợp đếm bit 1 song song 8-bit)** | **PASS Lượt 1** · `12 LEs`, `0 FFs`, `12 Pins` |
+| **End-to-End Quartus II — `may_ban_nuoc` / `uart_tx_8bit` (`50 MHz`)** | **PASS End-to-End** · Tổng hợp sạch `.qpf`, `.bsf`, `.bdf`, `.vwf` + TimeQuest STA |
 
 ---
 
-## 4. Phạm Vi Hỗ Trợ & Giới Hạn Độ Phức Tạp
+## 4. Phạm Vi Hỗ Trợ & Cơ Chế Dự Phòng 2 Tầng
 
-Hệ thống thiết kế **1 module Verilog-2001 đơn lẻ** (tổ hợp hoặc 1 miền xung nhịp, tối đa `64` cổng vào/ra, độ rộng bus tới `256 bit`):
+Hệ thống thiết kế **1 module Verilog-2001 đơn lẻ** (tổ hợp hoặc 1 miền xung nhịp, tối đa `64` cổng vào/ra, độ rộng bus tới `256 bit`) với cơ chế kiểm chứng tự thích nghi 2 tầng (`contract_vectors` chính xác từng chu kỳ + dự phòng tự động `smoke_vectors` chống treo/nhiễu `X/Z` cho mạch dài chu kỳ):
 
 | Cấp độ | Họ mạch tiêu biểu | Trạng thái hỗ trợ |
 | :--- | :--- | :--- |
-| **Cấp 1 — Tối ưu** | Cổng logic, MUX/DEMUX, Priority Encoder, Popcount, Cộng/Trừ bão hòa, ALU, Gray/BCD; Counter (Modulo, Up/Down, Gray, Ring, Serial), Shift Reg, Edge Detector, PWM | Hoạt động ổn định, thường PASS ngay Lượt 1. |
-| **Cấp 2 — Trung bình** | FSM `3–8` trạng thái (Phát hiện chuỗi `1011`, Máy bán hàng, Đèn giao thông, Khóa số), Sync FIFO nhỏ, Single-port RAM | Cần viết đủ 5 thông tin theo [README_PROMPT.md](README_PROMPT.md) hoặc duyệt trước bằng `--plan-only`. |
-| **Cấp 3 — Chạm ngưỡng** | UART TX/RX, SPI, I2C, Bộ nhân/chia đa chu kỳ, Debouncer hàng triệu chu kỳ | Cần cấp testbench độc lập bằng cờ `--tb` (do vượt khung 20 chu kỳ của JSON contract). |
-| **Cấp 4 — Ngoài phạm vi 1 khối** | Async FIFO 2 clock, CPU/RISC-V pipeline, DMA, AI Accelerator, SoC | Tách nhỏ thành từng module Cấp 1–2 rồi ghép dây bằng sơ đồ `.bdf` trong Quartus II. |
+| **Cấp 1 — Tối ưu** | Cổng logic, MUX/DEMUX, Decoder, Priority Encoder, Popcount, Cộng/Trừ bão hòa, ALU, Gray/BCD, LED 7 đoạn; Counter (Modulo, Up/Down, Gray, Ring, Serial), Shift Reg, Edge Detector, PWM | Hoạt động ổn định với AST/Sequential Oracle tự động chuẩn hóa vector kiểm thử. |
+| **Cấp 2 — Trung bình** | FSM `3–8` trạng thái (Phát hiện chuỗi `1011`, Máy bán hàng, Đèn giao thông, Khóa số), Sync FIFO, LIFO Stack, Register File, Single-port RAM | Tự động chạy qua Oracle FSM hoặc dự phòng `smoke_vectors` + tổng hợp Quartus II. |
+| **Cấp 3 — Giao thức & Đa chu kỳ** | UART TX/RX (8-N-1 1-bit/clock hoặc chia baud), SPI Master, Debouncer đa chu kỳ, Bộ chia tần số lớn | Hỗ trợ trực tiếp (Oracle 8-N-1 cho bit-clock; tự chuyển sang `smoke_vectors` khi chu kỳ chia > 20 hoặc nhận testbench riêng qua `--tb`). |
+| **Cấp 4 — Ngoài phạm vi 1 khối** | Async FIFO 2 clock độc lập, CPU/RISC-V pipeline đa tầng, DMA, AI Accelerator, SoC | Tách nhỏ thành từng module Cấp 1–3 rồi ghép dây bằng sơ đồ `.bdf` trong Quartus II. |
 
 ---
 
@@ -100,20 +100,21 @@ Sau khi hoàn tất, mở thư mục `model_runs/design-.../quartus/`:
 ```powershell
 pip install -r requirements.txt
 
-# 1. Truy xuất dữ liệu mở, chuẩn hóa Verilog-2001 & lọc qua Icarus/Quartus
+# 1. Truy xuất dữ liệu mở, tích hợp dataset_1000_clean & lọc qua Icarus/Quartus
 python training/curate_verilogdb.py
+python training/ingest_clean_1000.py
 
-# 2. Sinh và mô phỏng bộ corpus mở rộng (3.646 thiết kế)
+# 2. Sinh và mô phỏng bộ corpus mở rộng (3.651 thiết kế)
 python training/build_corpus.py
 
 # 3. Khớp bộ chỉ mục họ mạch & mô hình RAG ngữ nghĩa song ngữ SVD-96
 python agent/trained_examples.py
 python training/train_semantic_rag.py
 
-# 4. Huấn luyện lại KL-Anchored Output LoRA (rank 16)
-python training/train_output_lora.py --per-group 2 --rank 16
+# 4. Huấn luyện lại KL-Anchored Output LoRA (rank 24)
+python training/train_output_lora.py --per-group 2 --rank 24
 
-# 5. Đánh giá sinh mạch giữ riêng & chạy toàn bộ unit tests
+# 5. Đánh giá sinh mạch giữ riêng & chạy toàn bộ 48 unit tests
 python training/eval_generation.py --rag
 python -m unittest discover -s agent -p "test_*.py"
 
@@ -131,20 +132,20 @@ python agent/flywheel.py harvest
 ├── requirements.txt               # Gói Python phục vụ pipeline huấn luyện & truy xuất dữ liệu
 ├── agent/                         # Lõi hệ thống tác tử Spec2RTL & Quartus EDA
 │   ├── run_spec2rtl.py            # Điểm vào CLI chính
-│   ├── design.py                  # Luồng NL → Contract → RTL → Quartus → Flywheel
-│   ├── design_contract.py         # Validator hợp đồng, Temporal Check & AST Math Oracle
+│   ├── design.py                  # Luồng NL → Contract / Smoke Fallback → RTL → Quartus → Flywheel
+│   ├── design_contract.py         # Validator hợp đồng, Temporal/UART/FSM Oracle & Smoke Bench
 │   ├── model_flow.py              # RAG, Inference, Simulation, Quartus PPA/STA Guard
-│   ├── local_api.py               # Quản lý llama-server loopback + nhiệt độ sửa lỗi động
+│   ├── local_api.py               # Quản lý llama-server loopback + nhiệt độ & adapter_scale động
 │   ├── knowledge_matcher.py       # Hybrid Semantic RAG (SVD-96 + BM25 + Structural Filter)
-│   ├── trained_examples.py        # Bộ khớp nguyên mẫu 43 họ mạch tiếng Việt
+│   ├── trained_examples.py        # Bộ khớp nguyên mẫu 44 họ mạch tiếng Việt
 │   ├── verilog_linter.py          # Kiểm tra tĩnh Latch, Function/End, SV→Verilog-2001
 │   ├── bdf_generator.py           # Sinh Symbol (.bsf) & Schematic (.bdf) cho Quartus II
 │   ├── vwf_generator.py           # Sinh dạng sóng (.vwf) từ mô phỏng VCD
 │   ├── port_auditor.py            # Đối soát tính toàn vẹn cổng Spec ≡ RTL ≡ BSF ≡ BDF
 │   ├── synthesis_profiler.py      # Đo tài nguyên FPGA (LEs, FFs, Pins, Memory, DSP)
 │   ├── flywheel.py                # Data Flywheel thu hoạch mẫu pass & cặp sửa lỗi VeriPrefer
-│   └── test_*.py                  # Bộ 22 bài kiểm thử hồi quy tự động
-├── knowledge_base/                # Kho VerilogDB (1.540 mẫu sạch song ngữ + reflection_db)
+│   └── test_*.py                  # Bộ 48 bài kiểm thử hồi quy & kịch bản biên tự động
+├── knowledge_base/                # Kho VerilogDB (2.296 mẫu sạch song ngữ + reflection_db)
 ├── training/                      # Pipeline lấy dữ liệu HF, sinh corpus, train SVD/LoRA & eval
 └── benchmarks/                    # Bộ đề & testbench đối chứng (VerilogEval, RTLLM, VeriPrefer)
 ```

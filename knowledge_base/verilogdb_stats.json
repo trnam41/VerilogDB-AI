@@ -1,42 +1,49 @@
 {
-  "total_verified_entries": 1534,
-  "raw_candidates_inspected": 2389,
-  "drop_reasons": {
-    "duplicate_structure": 204,
-    "unsynthesizable_or_multi_module": 546,
-    "port_parse_failed": 12,
-    "empty_spec": 2,
-    "iverilog_compile_failed": 91
-  },
-  "quartus_synthesized_anchors": 12,
+  "total_verified_entries": 2296,
+  "clean_1000_total": 1000,
+  "clean_1000_added_unique": 0,
+  "clean_1000_enriched_existing": 910,
+  "canonical_protocol_anchors_added": 5,
+  "quartus_verified_new_anchors": 5,
+  "skipped_unverified": 0,
+  "skipped_parse": 82,
+  "lora_supplement_rows": 102,
   "by_source": {
-    "VerilogDB Curated Core": 10,
+    "VerilogDB Curated Core": 16,
     "NVIDIA VerilogEval": 136,
     "HKUST RTLLM": 36,
     "HuggingFace Verilog-Instruct-60k": 32,
     "Spec2RTL Verified Library": 1,
     "OpenRTLSet Permissive Verified (HF)": 768,
-    "HKUST RTLCoder-12k (HF)": 551
+    "HKUST RTLCoder-12k (HF)": 551,
+    "Spec2RTL Flywheel Verified": 14,
+    "Dataset-1000-Clean (NVIDIA VerilogEval)": 5,
+    "Dataset-1000-Clean (HKUST RTLLM)": 4,
+    "Dataset-1000-Clean (VerilogDB / RTLLM (họ mạch tổ hợp tham số hóa, thẩm định ModelSim))": 311,
+    "Dataset-1000-Clean (VerilogDB / RTLLM (họ mạch tuần tự tham số hóa, thẩm định ModelSim))": 422
   },
   "by_category": {
-    "Counter": 29,
-    "Arithmetic": 213,
-    "Memory / FIFO": 21,
-    "Control / FSM": 1085,
-    "Clock & Timing": 16,
-    "Communication / Protocol": 2,
+    "Communication / Protocol": 46,
+    "Clock & Timing": 73,
+    "Control / FSM": 1131,
+    "Counter": 106,
+    "Arithmetic": 485,
+    "Memory / FIFO": 153,
     "Miscellaneous": 125,
     "Memory / Storage": 8,
-    "Combinational Logic": 35
+    "Combinational Logic": 149,
+    "Sequential": 11,
+    "VerilogEval": 5,
+    "RTLLM": 4
   },
   "by_reset_type": {
-    "sync_high": 117,
-    "none": 1086,
-    "async_high": 181,
-    "sync_low": 22,
-    "async_low": 128
+    "sync_high": 134,
+    "none": 1499,
+    "async_high": 182,
+    "sync_low": 40,
+    "async_low": 441
   },
-  "sequential_count": 643,
-  "combinational_count": 891,
-  "bilingual_vi_count": 1534
+  "sequential_count": 1027,
+  "combinational_count": 1269,
+  "bilingual_vi_count": 2296
 }

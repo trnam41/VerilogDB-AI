@@ -63,7 +63,7 @@ def serve(checkpoint, layers, folder, adapter=None):
             def generate(prompt, instructions, json_output=False, adapter_scale=1.0, temperature=0.0):
                 payload = {"model": "tklls-qwen", "messages": [
                     {"role": "system", "content": instructions}, {"role": "user", "content": prompt}],
-                    "temperature": float(temperature), "max_tokens": 3072}
+                    "temperature": float(temperature), "max_tokens": 1400 if json_output else 3072}
                 if temperature > 0:
                     payload["repeat_penalty"] = 1.08
                 if json_output:

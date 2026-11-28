@@ -169,6 +169,40 @@ class VerilogLinter:
             MaNguon = re.sub(r"\balways_comb\b", "always @(*)", MaNguon)
             MaNguon = re.sub(r"\balways_ff\s*@", "always @", MaNguon)
             MaNguon = re.sub(r"\binput\s+logic\b", "input wire", MaNguon)
+
+            # Transpile SystemVerilog `typedef enum ... {S0, S1, ...} state_t;` into Verilog-2001 `localparam` + `reg [W-1:0]`
+            EnumTypes: dict[str, int] = {}
+            def _thay_typedef_enum(m_en: re.Match) -> str:
+                raw_items = [it.strip() for it in m_en.group(1).split(",") if it.strip()]
+                t_name = m_en.group(2)
+                parsed = []
+                next_val = 0
+                for it in raw_items:
+                    if "=" in it:
+                        k_part, v_part = it.split("=", 1)
+                        k_id = k_part.strip()
+                        m_num = re.search(r"(\d+)$", v_part.strip())
+                        cur_v = int(m_num.group(1)) if m_num else next_val
+                    else:
+                        k_id, cur_v = it, next_val
+                    parsed.append((k_id, cur_v))
+                    next_val = cur_v + 1
+                max_v = max((v for _, v in parsed), default=0)
+                w_bits = max(1, max_v.bit_length())
+                EnumTypes[t_name] = w_bits
+                lp_body = ", ".join(f"{k_id} = {w_bits}'d{v}" for k_id, v in parsed)
+                return f"localparam [{w_bits - 1}:0] {lp_body};"
+
+            MaNguon = re.sub(
+                r"\btypedef\s+enum\s*(?:(?:logic|reg|bit)\s*(?:\[[^\]]*\])?\s*)?\{([^}]+)\}\s*([A-Za-z_][A-Za-z0-9_]*)\s*;",
+                _thay_typedef_enum,
+                MaNguon,
+                flags=re.S,
+            )
+            for t_name, w_bits in EnumTypes.items():
+                vec = f"[{w_bits - 1}:0] " if w_bits > 1 else ""
+                MaNguon = re.sub(r"\b" + re.escape(t_name) + r"\s+([^;]+);", rf"reg {vec}\1;", MaNguon)
+
             # Chuẩn hóa 'for (integer i = ...)' / 'for (int i = ...)' về chuẩn Verilog-2001 cho Quartus II 13.0sp1 (Error 10839)
             BienVongLap = []
             for m_for in re.finditer(r"\bfor\s*\(\s*(?:integer|int)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=", MaNguon):
@@ -187,22 +221,41 @@ class VerilogLinter:
                         MaNguon = re.sub(r"\balways\b", DongInt + "always", MaNguon, count=1)
                     else:
                         MaNguon = re.sub(r"\bendmodule\b", DongInt + "endmodule", MaNguon, count=1)
-            if re.search(r"\boutput\s+logic\b", MaNguon):
-                MaSach = VerilogLinter.strip_comments(MaNguon)
-                GanTrongAlways = set(
-                    m.group(1)
-                    for blk in re.finditer(r"\balways\s*@[^;]+?\bbegin\b(.*?)\bend\b", MaSach, flags=re.S)
-                    for m in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*(?:<=|=)(?!=)", blk.group(1))
-                )
-                def _thay_out_logic(m):
-                    ten = m.group(2)
-                    kieu = "reg" if ten in GanTrongAlways else "wire"
-                    return f"output {kieu} {m.group(1) or ''}{ten}"
-                MaNguon = re.sub(
-                    r"\boutput\s+logic\s*((?:signed\s*)?(?:\[[^\]]+\]\s*)?)([A-Za-z_][A-Za-z0-9_]*)\b",
-                    _thay_out_logic,
-                    MaNguon,
-                )
+
+            # Reconcile `logic` AND `output reg` vs `output wire` against procedural (`always`) vs continuous (`assign`) drivers
+            MaSach = VerilogLinter.strip_comments(MaNguon)
+            GanTrongAlways = set()
+            for blk in re.finditer(r"\balways\s*@[^;]+?\bbegin\b(.*?)\bend\b", MaSach, flags=re.S):
+                for m_lhs in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*(?:<=|=)(?!=)", blk.group(1)):
+                    GanTrongAlways.add(m_lhs.group(1))
+            for blk1 in re.finditer(r"\balways\s*@\s*\([^)]*\)\s*(?!begin\b)([^;]+;)", MaSach, flags=re.S):
+                for m_lhs in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*(?:<=|=)(?!=)", blk1.group(1)):
+                    GanTrongAlways.add(m_lhs.group(1))
+            GanBangAssign = set(
+                m_as.group(1)
+                for m_as in re.finditer(r"\bassign\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*=", MaSach)
+            )
+
+            def _thay_out_kind(m):
+                old_k, vec_s, ten = m.group(1), m.group(2) or "", m.group(3)
+                if ten in GanBangAssign and ten not in GanTrongAlways:
+                    kieu = "wire"
+                elif ten in GanTrongAlways and ten not in GanBangAssign:
+                    kieu = "reg"
+                else:
+                    kieu = ("reg" if ten in GanTrongAlways else "wire") if old_k == "logic" else old_k
+                return f"output {kieu} {vec_s}{ten}"
+
+            MaNguon = re.sub(
+                r"\boutput\s+(logic|reg|wire)\s+((?:signed\s*)?(?:\[[^\]]+\]\s*)?)([A-Za-z_][A-Za-z0-9_]*)\b",
+                _thay_out_kind,
+                MaNguon,
+            )
+            MaNguon = re.sub(
+                r"(?<![A-Za-z0-9_])logic\s+((?:signed\s*)?(?:\[[^\]]+\]\s*)?)([A-Za-z_][A-Za-z0-9_]*)\b",
+                lambda m: f"{'reg' if m.group(2) in GanTrongAlways else 'wire'} {m.group(1) or ''}{m.group(2)}",
+                MaNguon,
+            )
 
         return MaNguon
 

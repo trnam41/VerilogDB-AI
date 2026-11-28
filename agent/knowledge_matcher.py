@@ -61,7 +61,7 @@ KHAI_NIEM_PHAN_CUNG = {
     },
     "traffic_light": {
         "triggers": ["den giao thong", "traffic light", "den do", "den xanh", "nga tu", "di bo"],
-        "target_names": ["traffic_light"],
+        "target_names": ["traffic_light_sync", "traffic_light"],
         "target_category": "Control / FSM",
     },
     "elevator": {
@@ -129,10 +129,55 @@ KHAI_NIEM_PHAN_CUNG = {
         "target_names": ["pwm_generator_8bit", "pwm"],
         "target_category": "Clock & Timing",
     },
-    "uart": {
-        "triggers": ["uart", "8n1", "baud", "truyen noi tiep"],
-        "target_names": ["uart_rx_8n1", "uart"],
+    "uart_tx": {
+        "triggers": ["uart tx", "uart_tx", "bo phat uart", "phat uart", "tx_serial", "tx_start", "truyen uart"],
+        "target_names": ["uart_tx_8n1", "uart_tx_8n1_baud", "uart_tx"],
         "target_category": "Communication / Protocol",
+    },
+    "uart_rx": {
+        "triggers": ["uart rx", "uart_rx", "bo thu uart", "thu uart", "rx_serial", "rx_data", "nhan uart"],
+        "target_names": ["uart_rx_8n1", "uart_rx"],
+        "target_category": "Communication / Protocol",
+    },
+    "uart": {
+        "triggers": ["uart", "8n1", "8 n 1", "baud", "truyen noi tiep"],
+        "target_names": ["uart_tx_8n1", "uart_tx_8n1_baud", "uart_rx_8n1"],
+        "target_category": "Communication / Protocol",
+    },
+    "spi": {
+        "triggers": ["spi", "mosi", "miso", "sclk"],
+        "target_names": ["spi_master_8bit"],
+        "target_category": "Communication / Protocol",
+    },
+    "debouncer": {
+        "triggers": ["chong doi", "debounc", "chong rung"],
+        "target_names": ["debouncer_sync"],
+        "target_category": "Clock & Timing",
+    },
+    "seven_seg": {
+        "triggers": ["7 doan", "7 thanh", "seven seg", "7seg", "led 7"],
+        "target_names": ["seven_seg_hex_cathode", "seven_seg_hex_anode"],
+        "target_category": "Combinational Logic",
+    },
+    "priority_encoder": {
+        "triggers": ["ma hoa uu tien", "priority encoder"],
+        "target_names": ["priority_encoder_8to3", "priority_encoder_4to2"],
+        "target_category": "Combinational Logic",
+    },
+    "decoder": {
+        "triggers": ["bo giai ma", "giai ma nhi phan", "decoder 2", "decoder 3", "2 sang 4", "3 sang 8"],
+        "target_names": ["decoder_3to8", "decoder_2to4"],
+        "target_category": "Combinational Logic",
+    },
+    "regfile": {
+        "triggers": ["register file", "tap thanh ghi", "tep thanh ghi", "regfile"],
+        "target_names": ["regfile_8x8", "regfile_4x8"],
+        "target_category": "Memory / FIFO",
+    },
+    "lfsr": {
+        "triggers": ["lfsr", "gia ngau nhien", "hoi tiep tuyen tinh"],
+        "target_names": ["LFSR", "lfsr_8bit"],
+        "target_category": "Counter",
     },
     "multi_booth_8bit": {
         "triggers": ["booth multiplier", "nhan booth", "booth", "nhan 8 bit"],

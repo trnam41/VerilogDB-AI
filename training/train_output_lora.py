@@ -110,12 +110,27 @@ def sample_rows(split, per_group):
     selected = [r for group in groups.values() for r in group]
 
     if split == "train":
+        # Incorporate stratified native-Vietnamese designs from dataset_1000_clean (UART, FSM, FIFO, MUX, Decoder, ALU, PWM, etc.)
+        supp_path = HERE / "data" / "clean_1000_lora.jsonl"
+        if supp_path.is_file():
+            supp_rows = [json.loads(x) for x in supp_path.read_text(encoding="utf-8").splitlines() if x.strip()]
+            # Keep all canonical protocol anchors + up to 2 per clean_1000 family (<= 850 chars for fast context fit)
+            fam_counts = {}
+            for sr in supp_rows:
+                if len(sr.get("rtl", "")) > 850:
+                    continue
+                fam = sr["family"]
+                limit = 4 if fam.startswith("anchor_") else 2
+                if fam_counts.get(fam, 0) < limit:
+                    fam_counts[fam] = fam_counts.get(fam, 0) + 1
+                    selected.append(sr)
+
         # Augment ~15% of training items with compact RAG prompts so the adapter works both raw and with RAG
         rag_aug = []
         for idx, r in enumerate(selected[::7]):
             alias = ("unit", "dut_top", "mach_so", "rtl_core")[idx % 4]
             raw_p = r["prompt"].replace(r["top"], alias)
-            sync_rst = (r["mode"] != "comb") and ("bất đồng bộ" not in raw_p.lower())
+            sync_rst = (r["mode"] != "comb") and ("bất đồng bộ" not in raw_p.lower()) and ("rst_n" not in r["rtl"])
             exs = [e for e in retrieve(raw_p, alias, 2, synchronous_reset=sync_rst) if len(e["rtl"]) <= 900][:1]
             rag_p = make_prompt(raw_p, alias, exs)
             rag_aug.append({
@@ -140,6 +155,7 @@ def build_domain_seed_tokens(post):
         + " 255 256 511 512 1023 1024 "
         + "module endmodule input output wire reg parameter localparam integer signed assign always posedge negedge "
         + "begin end if else case endcase default for unit dut count q y a b din dout clk rst rst_n en up mode state "
+        + "tx_serial tx_busy tx_start tx_data shreg bit_cnt baud_cnt full empty wr_en rd_en wr_ptr rd_ptr pwm_out seg "
         + "``` ```verilog Dưới đây là Giải thích Here Below logic always_ff always_comb or"
     )
     toks = post("/tokenize", {"content": domain_text, "add_special": False, "parse_special": True})["tokens"]

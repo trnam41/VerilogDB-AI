@@ -1,18 +1,18 @@
 {
   "base": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
   "rank": 24,
-  "train_designs": 260,
+  "train_designs": 300,
   "test_designs": 113,
-  "train_tokens": 17966,
+  "train_tokens": 23526,
   "scored_test_tokens": 7753,
   "unseen_test_tokens": 0,
-  "candidate_tokens": 2223,
+  "candidate_tokens": 2352,
   "before": {
-    "conditional_nll": 0.5752341151237488,
-    "candidate_accuracy": 0.8111698697278473
+    "conditional_nll": 0.6085540056228638,
+    "candidate_accuracy": 0.808461240810009
   },
   "after": {
-    "conditional_nll": 0.03718879073858261,
-    "candidate_accuracy": 0.990197342964014
+    "conditional_nll": 0.03768709674477577,
+    "candidate_accuracy": 0.9918741132464852
   }
 }
