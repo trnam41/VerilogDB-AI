@@ -1,18 +1,28 @@
 {
   "base": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
-  "rank": 24,
-  "train_designs": 300,
+  "rank": 32,
+  "train_designs": 408,
   "test_designs": 113,
-  "train_tokens": 23526,
+  "distilled_val_designs": 25,
+  "train_tokens": 41351,
   "scored_test_tokens": 7753,
   "unseen_test_tokens": 0,
-  "candidate_tokens": 2352,
+  "candidate_tokens": 2662,
   "before": {
-    "conditional_nll": 0.6085540056228638,
-    "candidate_accuracy": 0.808461240810009
+    "conditional_nll": 0.6182162165641785,
+    "candidate_accuracy": 0.8078163291629047
   },
   "after": {
-    "conditional_nll": 0.03768709674477577,
-    "candidate_accuracy": 0.9918741132464852
+    "conditional_nll": 0.03942202031612396,
+    "candidate_accuracy": 0.9949696891525861
+  },
+  "scored_distilled_val_tokens": 4170,
+  "distilled_val_before": {
+    "conditional_nll": 0.23738044500350952,
+    "candidate_accuracy": 0.9306954436450839
+  },
+  "distilled_val_after": {
+    "conditional_nll": 0.1735742688179016,
+    "candidate_accuracy": 0.9568345323741008
   }
 }

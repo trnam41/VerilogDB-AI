@@ -66,7 +66,32 @@ KHAI_NIEM_PHAN_CUNG = {
     },
     "elevator": {
         "triggers": ["thang may", "elevator", "cua thang may", "elevator controller"],
-        "target_names": ["fsm", "sequence_detector"],
+        "target_names": ["elevator_5floor_controller", "fsm", "sequence_detector"],
+        "target_category": "Control / FSM",
+    },
+    "stepper_motor": {
+        "triggers": ["dong co buoc", "stepper", "fullstep", "halfstep", "servo", "hbridge"],
+        "target_names": ["stepper_motor_fullstep", "stepper_motor_halfstep", "servo_motor_pwm", "hbridge_dc_motor"],
+        "target_category": "Clock & Timing",
+    },
+    "crc_checksum": {
+        "triggers": ["crc", "crc8", "checksum", "kiem tra du chu trinh"],
+        "target_names": ["crc8_generator", "checksum_calculator_8bit"],
+        "target_category": "Arithmetic",
+    },
+    "arbiter": {
+        "triggers": ["arbiter", "phan xu", "round robin", "uu tien bus"],
+        "target_names": ["round_robin_arbiter", "fixed_priority_bus_arbiter"],
+        "target_category": "Control / FSM",
+    },
+    "bin_to_bcd": {
+        "triggers": ["bin to bcd", "nhi phan sang bcd", "double dabble"],
+        "target_names": ["bin_to_bcd_double_dabble"],
+        "target_category": "Combinational Logic",
+    },
+    "keypad_lock": {
+        "triggers": ["khoa so", "khoa cua", "mat khau", "keypad", "safe lock", "cua cuon"],
+        "target_names": ["digital_safe_lock", "digital_lock_fsm", "keypad_matrix_fsm", "automatic_rolling_door_fsm"],
         "target_category": "Control / FSM",
     },
     "decade_counter": {

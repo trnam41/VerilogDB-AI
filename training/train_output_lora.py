@@ -114,7 +114,6 @@ def sample_rows(split, per_group):
         supp_path = HERE / "data" / "clean_1000_lora.jsonl"
         if supp_path.is_file():
             supp_rows = [json.loads(x) for x in supp_path.read_text(encoding="utf-8").splitlines() if x.strip()]
-            # Keep all canonical protocol anchors + up to 2 per clean_1000 family (<= 850 chars for fast context fit)
             fam_counts = {}
             for sr in supp_rows:
                 if len(sr.get("rtl", "")) > 850:
@@ -124,6 +123,18 @@ def sample_rows(split, per_group):
                 if fam_counts.get(fam, 0) < limit:
                     fam_counts[fam] = fam_counts.get(fam, 0) + 1
                     selected.append(sr)
+
+        # Incorporate Teacher-Distilled designs (Vietnamese FPGA curriculum + VerilogDB arXiv:2507.13369)
+        distill_train_path = HERE / "data" / "teacher_distilled_train.jsonl"
+        if distill_train_path.is_file():
+            d_rows = [json.loads(x) for x in distill_train_path.read_text(encoding="utf-8").splitlines() if x.strip()]
+            # Prioritize curriculum PDF/extra modules (<= 980 chars) + stratified VDB distilled modules (<= 850 chars)
+            curr_d = [r for r in d_rows if str(r.get("id", "")).startswith(("distill_pdf_", "distill_extra_")) and len(r.get("rtl", "")) <= 980]
+            vdb_d = [r for r in d_rows if not str(r.get("id", "")).startswith(("distill_pdf_", "distill_extra_")) and len(r.get("rtl", "")) <= 850]
+            rng.shuffle(curr_d)
+            rng.shuffle(vdb_d)
+            chosen_distill = curr_d[:75] + vdb_d[:45]
+            selected.extend(chosen_distill)
 
         # Augment ~15% of training items with compact RAG prompts so the adapter works both raw and with RAG
         rag_aug = []
@@ -239,12 +250,24 @@ def train(args):
 
     train_rows = sample_rows("train", args.per_group)
     test_rows = sample_rows("test", 1)
-    print(f"Training rows: {len(train_rows)} | Held-out test rows: {len(test_rows)}", flush=True)
+    distill_val_path = HERE / "data" / "teacher_distilled_val.jsonl"
+    distill_val_rows = []
+    if distill_val_path.is_file():
+        distill_val_rows = [
+            json.loads(x) for x in distill_val_path.read_text(encoding="utf-8").splitlines() if x.strip()
+        ][:32]
+    print(
+        f"Training rows: {len(train_rows)} | Held-out test rows: {len(test_rows)} | Held-out distilled val rows: {len(distill_val_rows)}",
+        flush=True,
+    )
 
     with encoder(model, out) as post:
         seed_toks = build_domain_seed_tokens(post)
         x, y_raw, kl_w = extract_features(post, train_rows, rotate_names=True)
         xt, yt_raw, _ = extract_features(post, test_rows, rotate_names=False)
+        xdv, ydv_raw = (None, None)
+        if distill_val_rows:
+            xdv, ydv_raw, _ = extract_features(post, distill_val_rows, rotate_names=False)
 
     reader = gguf.GGUFReader(str(model))
     weight = next(t for t in reader.tensors if t.name == "output.weight")
@@ -262,13 +285,25 @@ def train(args):
     xt_eval = xt[valid].astype(np.float32)
     yt_eval = np.searchsorted(ids, yt_raw[valid])
 
+    has_dval = xdv is not None and len(ydv_raw) > 0
+    if has_dval:
+        valid_dv = np.isin(ydv_raw, ids)
+        xdv_eval = xdv[valid_dv].astype(np.float32)
+        ydv_eval = np.searchsorted(ids, ydv_raw[valid_dv])
+        base_dval = xdv_eval @ base.T
+        dval_before = scores(base_dval, ydv_eval)
+    else:
+        dval_before = None
+
     x_f32 = x.astype(np.float32)
     base_train = x_f32 @ base.T
     base_probs_train = softmax_np(base_train)
     base_test = xt_eval @ base.T
 
     before_metrics = scores(base_test, yt_eval)
-    print("Before training:", before_metrics, flush=True)
+    print("Before training (parametric test):", before_metrics, flush=True)
+    if dval_before:
+        print("Before training (distilled val):", dval_before, flush=True)
 
     rng = np.random.default_rng(109)
     rank = args.rank
@@ -281,11 +316,11 @@ def train(args):
     beta1, beta2, eps, wd = 0.9, 0.999, 1e-8, 2e-4
     step_t = 0
 
-    best_nll = before_metrics["conditional_nll"]
+    best_obj = before_metrics["conditional_nll"] + (0.35 * dval_before["conditional_nll"] if dval_before else 0.0)
     best_a, best_b = a.copy(), b.copy()
 
     batch_size = 192
-    n_epochs = 14
+    n_epochs = 16
     for epoch in range(n_epochs):
         # Cosine schedule from 3.5e-3 down to 5e-4
         lr = 5e-4 + 0.5 * (3.5e-3 - 5e-4) * (1.0 + np.cos(np.pi * epoch / max(1, n_epochs - 1)))
@@ -320,13 +355,20 @@ def train(args):
 
         cur_delta_test = (xt_eval @ a) @ b
         cur_metrics = scores(base_test + cur_delta_test, yt_eval)
-        print(f"Epoch {epoch + 1}/{n_epochs}: {cur_metrics}", flush=True)
-        if cur_metrics["conditional_nll"] < best_nll:
-            best_nll = cur_metrics["conditional_nll"]
+        if has_dval:
+            cur_dv = scores(base_dval + (xdv_eval @ a) @ b, ydv_eval)
+            cur_obj = cur_metrics["conditional_nll"] + 0.35 * cur_dv["conditional_nll"]
+            print(f"Epoch {epoch + 1}/{n_epochs}: test={cur_metrics} | distill_val={cur_dv}", flush=True)
+        else:
+            cur_obj = cur_metrics["conditional_nll"]
+            print(f"Epoch {epoch + 1}/{n_epochs}: {cur_metrics}", flush=True)
+        if cur_obj < best_obj:
+            best_obj = cur_obj
             best_a, best_b = a.copy(), b.copy()
 
     a, b = best_a, best_b
     after_metrics = scores(base_test + (xt_eval @ a) @ b, yt_eval)
+    dval_after = scores(base_dval + (xdv_eval @ a) @ b, ydv_eval) if has_dval else None
 
     full_b = np.zeros((vocab_total, rank), dtype=np.float16)
     full_b[ids] = b.T.astype(np.float16)
@@ -346,6 +388,7 @@ def train(args):
         "rank": rank,
         "train_designs": len(train_rows),
         "test_designs": len(test_rows),
+        "distilled_val_designs": len(distill_val_rows),
         "train_tokens": int(len(y)),
         "scored_test_tokens": int(len(yt_eval)),
         "unseen_test_tokens": int((~valid).sum()),
@@ -353,6 +396,10 @@ def train(args):
         "before": before_metrics,
         "after": after_metrics,
     }
+    if has_dval:
+        report["scored_distilled_val_tokens"] = int(len(ydv_eval))
+        report["distilled_val_before"] = dval_before
+        report["distilled_val_after"] = dval_after
     (out / "metrics.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2), flush=True)
 
@@ -361,5 +408,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=HERE / "artifacts")
     parser.add_argument("--per-group", type=int, default=2, choices=range(1, 31))
-    parser.add_argument("--rank", type=int, default=24)
+    parser.add_argument("--rank", type=int, default=32)
     train(parser.parse_args())

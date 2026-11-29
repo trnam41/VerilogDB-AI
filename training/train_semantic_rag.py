@@ -46,7 +46,7 @@ def extract_terms(text: str) -> list[str]:
     return toks + bigrams
 
 
-def train_semantic_index(dim: int = 96, max_vocab: int = 4500) -> dict:
+def train_semantic_index(dim: int = 96, max_vocab: int = 5500) -> dict:
     entries = json.loads(DB_PATH.read_text(encoding="utf-8"))
     n_docs = len(entries)
     if n_docs == 0:

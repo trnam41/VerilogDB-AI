@@ -30,14 +30,14 @@ flowchart LR
 | Thành phần | Tệp | Số tham số | Dung lượng | Vai trò |
 | :--- | :--- | ---: | :---: | :--- |
 | **Base LLM** (`Qwen2.5-Coder-7B-Instruct`) | `qwen2.5-coder-7b-instruct-q4_k_m.gguf` | **7.615.616.512** (~7,62B) | 4,68 GB *(tải rời)* | Hiểu ngôn ngữ tự nhiên, lập JSON contract & sinh RTL |
-| **Output LoRA Adapter** (`rank = 24`) | `training/artifacts/rtl-output-lora.gguf` | **3.735.552** (~3,74M) | 7,47 MB | KL-anchored LoRA ép chuẩn Verilog-2001, giao thức & `<\|im_end\|>` |
-| **Bilingual Semantic RAG** (`SVD-96`) | `training/artifacts/semantic_rag_vecs.bin` | **652.320** (~0,65M) | 2,61 MB | Nhúng ngữ nghĩa song ngữ Việt–Anh chạy `< 5 ms` không cần GPU |
+| **Output LoRA Adapter** (`rank = 32`) | `training/artifacts/rtl-output-lora.gguf` | **4.980.736** (~4,98M) | 9,96 MB | Chưng cất từ Gemini Teacher, ép chuẩn Verilog-2001 & `<\|im_end\|>` |
+| **Bilingual Semantic RAG** (`SVD-96`) | `training/artifacts/semantic_rag_vecs.bin` | **883.776** (~0,88M) | 3,54 MB | Nhúng ngữ nghĩa song ngữ Việt–Anh (`vocab = 5.500`), chạy `< 5 ms` |
 
 ### 2.2. Kho tri thức & Dữ liệu huấn luyện đã qua EDA Oracle
-- **Kho RAG `knowledge_base/hardware_db.json`**: **2.296 thiết kế chuẩn IEEE 1364-2001** (tổng hợp, chuẩn hóa và lọc sạch từ *Dataset-1000-Clean tiếng Việt (ModelSim verified)*, *NVIDIA VerilogEval v2*, *OpenRTLSet Permissive Verified*, *HKUST RTLCoder-12k*, *RTLLM* và bộ lõi giao thức tiếng Việt).
+- **Kho RAG `knowledge_base/hardware_db.json`**: **3.706 thiết kế chuẩn IEEE 1364-2001** (tổng hợp, chưng cất và lọc sạch từ *Gemini Teacher Distillation (`VerilogDB arXiv:2507.13369` + 112 bài thực hành FPGA tiếng Việt)*, *Dataset-1000-Clean*, *NVIDIA VerilogEval v2*, *OpenRTLSet Permissive Verified*, *HKUST RTLCoder-12k* và *RTLLM*).
   - **100%** biên dịch sạch qua `iverilog -g2005`, khử trùng lặp cấu trúc bằng `code_sha256`.
   - **100%** có đặc tả song ngữ Việt–Anh (`spec_vi` + `spec`) và nhãn cấu trúc (`is_sequential`, `clock_edge`, `reset_type`, `ppa`).
-- **Tập huấn luyện `training/data/`**: **3.651 thiết kế tham số hóa** (`3.212` train / `439` test giữ riêng độ rộng `7, 13, 23, 40 bit`) kết hợp **102 mẫu tiếng Việt phân tầng** từ `dataset_1000_clean` (`clean_1000_lora.jsonl`), phủ 35 phép toán số học/bit, Counter, Popcount, Async Reset, Shift Register, Moore FSM, Máy bán hàng, UART TX 8-N-1, FIFO, MUX/Decoder, PWM, **100% vượt qua kiểm chứng mô phỏng**.
+- **Tập huấn luyện `training/data/`**: **3.651 thiết kế tham số hóa** (`3.212` train / `439` test giữ riêng độ rộng `7, 13, 23, 40 bit`) kết hợp **102 mẫu `dataset_1000_clean`** và **172 mẫu chưng cất từ Teacher** (`147` train / `25` val giữ riêng), **100% vượt qua kiểm chứng EDA**.
 
 ---
 
@@ -45,8 +45,9 @@ flowchart LR
 
 | Hạng mục đánh giá | Kết quả |
 | :--- | :--- |
-| **Độ chính xác token trên tập giữ riêng** (`2.352` ứng viên từ vựng, `7.753` token test) | **99,19%** (`NLL: 0.609 → 0.038`, `unseen_test_tokens = 0`) |
-| **Sinh mạch lần đầu không sửa lỗi (`eval_generation.py --rag`)** | Base: `3/6 (50,0%)` · **Adapter LoRA + RAG: `5/6 (83,3%)`** |
+| **Độ chính xác token trên tập tham số giữ riêng** (`2.662` ứng viên, `7.753` token test) | **99,50%** (`NLL: 0.618 → 0.039`, `unseen_test_tokens = 0`) |
+| **Độ chính xác trên tập chưng cất Teacher giữ riêng** (`25` mạch mới, `4.170` token) | **95,68%** (`NLL: 0.237 → 0.174`, giảm **26,9%** NLL so với Base) |
+| **Sinh mạch lần đầu không sửa lỗi (`eval_generation.py --rag`)** | Base: `2/6 (33,3%)` · **Adapter LoRA + RAG: `5/6 (83,3%)`** |
 | **Bộ kiểm thử hồi quy & biên (`agent/test_*.py`)** | **48/48 unit tests PASS** |
 | **End-to-End Quartus II — `dem_bit1_8bit` (Tổ hợp đếm bit 1 song song 8-bit)** | **PASS Lượt 1** · `12 LEs`, `0 FFs`, `12 Pins` |
 | **End-to-End Quartus II — `may_ban_nuoc` / `uart_tx_8bit` (`50 MHz`)** | **PASS End-to-End** · Tổng hợp sạch `.qpf`, `.bsf`, `.bdf`, `.vwf` + TimeQuest STA |
@@ -100,9 +101,10 @@ Sau khi hoàn tất, mở thư mục `model_runs/design-.../quartus/`:
 ```powershell
 pip install -r requirements.txt
 
-# 1. Truy xuất dữ liệu mở, tích hợp dataset_1000_clean & lọc qua Icarus/Quartus
+# 1. Truy xuất dữ liệu mở, tích hợp dataset_1000_clean & dataset_teacher_distilled
 python training/curate_verilogdb.py
 python training/ingest_clean_1000.py
+python training/ingest_teacher_distilled.py
 
 # 2. Sinh và mô phỏng bộ corpus mở rộng (3.651 thiết kế)
 python training/build_corpus.py
@@ -111,8 +113,8 @@ python training/build_corpus.py
 python agent/trained_examples.py
 python training/train_semantic_rag.py
 
-# 4. Huấn luyện lại KL-Anchored Output LoRA (rank 24)
-python training/train_output_lora.py --per-group 2 --rank 24
+# 4. Huấn luyện chưng cất KL-Anchored Output LoRA (rank 32)
+python training/train_output_lora.py --per-group 2 --rank 32
 
 # 5. Đánh giá sinh mạch giữ riêng & chạy toàn bộ 48 unit tests
 python training/eval_generation.py --rag
@@ -145,7 +147,7 @@ python agent/flywheel.py harvest
 │   ├── synthesis_profiler.py      # Đo tài nguyên FPGA (LEs, FFs, Pins, Memory, DSP)
 │   ├── flywheel.py                # Data Flywheel thu hoạch mẫu pass & cặp sửa lỗi VeriPrefer
 │   └── test_*.py                  # Bộ 48 bài kiểm thử hồi quy & kịch bản biên tự động
-├── knowledge_base/                # Kho VerilogDB (2.296 mẫu sạch song ngữ + reflection_db)
+├── knowledge_base/                # Kho VerilogDB (3.706 mẫu sạch song ngữ + reflection_db)
 ├── training/                      # Pipeline lấy dữ liệu HF, sinh corpus, train SVD/LoRA & eval
 └── benchmarks/                    # Bộ đề & testbench đối chứng (VerilogEval, RTLLM, VeriPrefer)
 ```

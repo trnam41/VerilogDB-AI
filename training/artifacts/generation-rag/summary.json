@@ -1,11 +1,11 @@
 {
   "rtl_sat_add_7_comb": {
     "base": "failed",
-    "adapter": "passed"
+    "adapter": "failed"
   },
   "rtl_gray_13_enabled": {
     "base": "failed",
-    "adapter": "failed"
+    "adapter": "passed"
   },
   "rtl_rol_23_reg": {
     "base": "passed",
@@ -20,7 +20,7 @@
     "adapter": "passed"
   },
   "rtl_parity_13_reg": {
-    "base": "passed",
+    "base": "failed",
     "adapter": "passed"
   }
 }
