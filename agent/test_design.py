@@ -11,7 +11,7 @@ from design_contract import record_sync_reset, render_testbench, validate_contra
 
 def and_plan():
     return {"top": "and2", "behavior": "y = a AND b", "inputs": {"a": 1, "b": 1},
-            "outputs": {"y": 1}, "clock": None,
+            "outputs": {"y": 1}, "clock": None, "oracle": {"y": "a & b"},
             "cases": [{"in": {"a": a, "b": b}, "out": {"y": a & b}}
                       for a in range(2) for b in range(2)]}
 
@@ -70,6 +70,53 @@ class DesignTests(unittest.TestCase):
         self.assertTrue(plan["oracle_reconciled"])
         self.assertNotEqual(plan.get("verification_mode"), "smoke_vectors")
 
+    def test_plan_contradicting_the_request_is_retried_then_reported(self):
+        comb = {"top": "nhan", "behavior": "p = a * b", "inputs": {"a": 4, "b": 4}, "outputs": {"product": 8},
+                "clock": None, "oracle": {"product": "a * b"}, "cases": [{"in": {"a": 3, "b": 5}, "out": {"product": 15}}]}
+        seq = {**comb, "inputs": {"clk": 1, "rst": 1, "start": 1, "a": 4, "b": 4}, "outputs": {"product": 8, "done": 1},
+               "clock": {"name": "clk", "edge": "posedge", "mhz": None}, "synchronous_reset": "rst", "oracle": None, "cases": []}
+        ask = "Thiết kế mạch nhân cộng dịch phải không dấu 4-bit"
+        for replies, clocked in (([comb, seq], True), ([comb] * 3, False)):
+            report = {"planning_usage": []}
+            model = unittest.mock.Mock(side_effect=[(json.dumps(r), {}) for r in replies])
+            with tempfile.TemporaryDirectory() as d:
+                plan, _ = design.plan_design(ask, model, Path(d), report)
+            self.assertEqual((bool(plan["clock"]), "plan_conflict" in report), (clocked, not clocked))
+            self.assertTrue(plan["oracle_reconciled"])
+        self.assertIn("start, a, b", model.call_args.args[0])
+
+        def conflict(prompt, clock):
+            return bool(design._request_conflict({"top": "x", "inputs": {}, "clock": clock and {"name": "clk"}}, prompt))
+
+        for prompt, without_clock, with_clock in (
+            ("FSM phát hiện chuỗi 1011", True, False),
+            ("Bộ cộng 8 bit, mạch tổ hợp", False, True),
+            ("So sánh hai số 4 bit, không có clk", False, True),
+            ("Bộ đệm 3 trạng thái 8 bit", False, False),
+            ("ALU 8 bit cộng, dịch trái, dịch phải", False, False),
+            ("A gate without any registers or clock signals", False, False),
+            ("FSM có ngõ ra là mạch tổ hợp", False, False),
+        ):
+            self.assertEqual((conflict(prompt, None), conflict(prompt, True)), (without_clock, with_clock), prompt)
+
+    def test_hand_written_rows_are_replaced_by_an_executed_reference(self):
+        prompt = "Thiết kế mạch PWM 4-bit (pwm_4bit) tại cạnh lên clk, rst=1 đưa bộ đếm và pwm_out về 0; pwm_out=1 khi cnt < duty."
+        plan = {"top": "pwm_4bit", "behavior": "PWM 4 bit", "inputs": {"clk": 1, "rst": 1, "duty": 4}, "outputs": {"pwm_out": 1},
+                "clock": {"name": "clk", "edge": "posedge", "mhz": None}, "synchronous_reset": "rst",
+                "cases": [{"in": {"rst": 1, "duty": 0}, "out": {"pwm_out": 0}}, {"in": {"rst": 0, "duty": 8}, "out": {"pwm_out": 0}}]}
+        good = {"ref_mode": "sequential", "stimuli": [{"rst": 1, "duty": 0}] + [{"rst": 0, "duty": 2}] * 4,
+                "python_ref": "def step(state, inp):\n    c = state.get('c', 0)\n    if inp['rst']:\n        state['c'] = 0\n"
+                              "        return {'pwm_out': 0}\n    state['c'] = (c + 1) & 15\n    return {'pwm_out': int(c < inp['duty'])}\n"}
+        bad = {**good, "python_ref": "def step(state, inp):\n    return {'pwm_out': missing}\n"}
+        for replies, mode in (([plan, bad, good], None), ([plan, bad, bad], "smoke_vectors")):
+            model = unittest.mock.Mock(side_effect=[(json.dumps(r), {}) for r in replies])
+            with tempfile.TemporaryDirectory() as d:
+                got, _ = design.plan_design(prompt, model, Path(d), {"planning_usage": []})
+            self.assertEqual(got.get("verification_mode"), mode)
+            self.assertIn("rejected", model.call_args.args[0])
+            if mode is None:
+                self.assertEqual([c["out"]["pwm_out"] for c in got["cases"][:5]], [0, 1, 1, 0, 0])
+
     def test_short_bit_counter_prompt_asks_about_behavior(self):
         question = '{"questions":["Tên của port nhận bit 1"]}'
         with tempfile.TemporaryDirectory() as d, patch.object(design.sys.stdin, "isatty", return_value=False):
@@ -86,7 +133,7 @@ class DesignTests(unittest.TestCase):
                 patch("builtins.input", return_value="Nối tiếp, din 1 bit.") as ask:
             model = unittest.mock.Mock(side_effect=replies)
             contract, prompt = design.plan_design("Đếm bit 1", model, Path(d), {"planning_usage": []})
-            self.assertEqual(contract, and_plan())
+            self.assertEqual((contract["top"], contract["oracle_reconciled"]), ("and2", True))
             ask.assert_called_once()
             self.assertIn("din 1 bit", model.call_args.args[0])
             self.assertIn("din 1 bit", prompt)

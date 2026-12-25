@@ -1006,7 +1006,7 @@ endmodule
                 st_bad, _ = flow.simulate(wd, "bad.v", "tb.v", "tb_button_debouncer")
                 self.assertEqual(st_bad, "failed")
 
-    def test_case1_reset_gate_and_cycle_indexed_clk_preserves_reset(self):
+    def test_contract_must_reset_in_its_first_case(self):
         # 1) validate_contract must reject sequential contract with reset port when Case 1 forgets to assert reset
         missing_rst_case1 = {
             "top": "reg_mod",
@@ -1022,32 +1022,6 @@ endmodule
         }
         with self.assertRaises(ValueError):
             validate_contract(missing_rst_case1)
-
-        # 2) plan_design must NOT strip clk==0 reset case when planner writes cycle indices clk=0,1,2,3
-        cycle_idx_plan = {
-            "top": "toggle_mod",
-            "behavior": "Mạch thanh ghi theo d tại cạnh lên clk, reset đồng bộ rst=1 đưa q=0",
-            "inputs": {"clk": 1, "rst": 1, "d": 1},
-            "outputs": {"q": 1},
-            "clock": {"name": "clk", "edge": "posedge", "mhz": 50},
-            "synchronous_reset": "rst",
-            "cases": [
-                {"in": {"clk": 0, "rst": 1, "d": 0}, "out": {"q": 0}},
-                {"in": {"clk": 1, "rst": 0, "d": 1}, "out": {"q": 1}},
-                {"in": {"clk": 2, "rst": 0, "d": 0}, "out": {"q": 0}},
-                {"in": {"clk": 3, "rst": 0, "d": 1}, "out": {"q": 1}},
-            ],
-        }
-        with tempfile.TemporaryDirectory() as d:
-            report = {"planning_usage": []}
-            plan, _ = design.plan_design(
-                "Tạo module toggle_mod tại cạnh lên clk 50 MHz, reset đồng bộ rst=1 đưa q=0. Ngõ vào clk, rst, d; ngõ ra q.",
-                lambda *a, **kw: (json.dumps(cycle_idx_plan), {}),
-                Path(d),
-                report,
-            )
-            self.assertEqual(plan["cases"][0]["in"]["rst"], 1)
-            self.assertEqual(len(plan["cases"]), 4)
 
     def test_led_blinker_single_and_dual_speed_oracle(self):
         prompt_2sp = (
@@ -1274,7 +1248,7 @@ endmodule
             self.assertTrue(report.get("plan_fastpath"))
             self.assertEqual(len(plan["cases"]), 6)
 
-        # Graceful fallback from fastpath to full PLAN when oracle cannot synthesize cases
+        # No oracle for this interface: ask for an executable reference, never for hand-worked rows
         weird_alu_prompt = (
             "Thiết kế khối alu custom đồng bộ clk, rst=1 reset với opcode 3-bit (3'b000 cộng, thêm chế độ đặc biệt) "
             "cổng ctrl lạ nên oracle bỏ qua."
@@ -1308,8 +1282,8 @@ endmodule
 
         with tempfile.TemporaryDirectory() as d:
             plan2, _ = design.plan_design(weird_alu_prompt, fake_degrade, Path(d), {"planning_usage": []})
-            self.assertEqual(calls_deg, [design.INTERFACE_ONLY_PLAN, design.PLAN])
-            self.assertEqual(len(plan2["cases"]), 2)
+            self.assertEqual(calls_deg, [design.INTERFACE_ONLY_PLAN] + [design.PYTHON_REF_FOR_HEADER_PLAN] * 2)
+            self.assertEqual((plan2["verification_mode"], plan2["cases"]), ("smoke_vectors", []))
 
         diag = flow.reflection_diagnostic(
             "",

@@ -202,7 +202,7 @@ class CandidateRaceTests(unittest.TestCase):
             result, _ = self.run_evaluate(Path(d), generate, REF_RIGHT, oracle_reconciled=False)
             self.assertEqual((result["status"], result.get("adjudicated")), ("failed", None))
 
-    def test_wrong_model_formula_and_hand_vectors_are_cross_checked_after_one_failure(self):
+    def test_wrong_model_formula_is_cross_checked_and_hand_vectors_are_never_used(self):
         hand = plan_for(REF_RIGHT)
         hand = {k: v for k, v in hand.items() if k not in ("ref_mode", "python_ref", "stimuli")}
         hand["cases"] = [{"in": s, "out": {"y": (s["a"] - s["b"]) & 15}} for s in STIMULI]
@@ -210,7 +210,8 @@ class CandidateRaceTests(unittest.TestCase):
         import job_store
         import worker
 
-        for plan, rtl, ok in ((hand, GOOD_A, True), (formula, GOOD_A, True), (hand, BAD, False)):
+        # Hand rows give way to an executed reference while planning, so good RTL needs no repair round.
+        for plan, rtl, ok, retries in ((hand, GOOD_A, True, 0), (formula, GOOD_A, True, 1), (hand, BAD, False, 3)):
             calls = []
 
             def generate(q, ins=None, obj=False, adapter_scale=1.0, temperature=0.0):
@@ -224,7 +225,7 @@ class CandidateRaceTests(unittest.TestCase):
             ):
                 job_store.create_job("x", PROMPT, engine_mode="embedded_bpmn")
                 final = worker.run_embedded_workflow("x", PROMPT, generator_override=generate)
-                self.assertEqual((final["passed"], final["retry_count"], len(calls)), (ok, 1 if ok else 3, 1), final)
+                self.assertEqual((final["passed"], final["retry_count"], len(calls)), (ok, retries, 1), final)
                 self.assertNotEqual(final["verification_badge"], "Deterministic Oracle")
 
     def test_supplied_testbench_is_never_overruled(self):

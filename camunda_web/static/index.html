@@ -291,6 +291,10 @@
                 class="px-3 py-1.5 rounded-lg bg-[#0F2444] hover:bg-[#5A80C4]/40 border border-[#5A80C4]/70 text-[#E3EEF9] font-semibold transition">
                 + Custom Testbench (.v)
               </button>
+              <label class="inline-flex items-center gap-1.5 text-[#E3EEF9] font-semibold cursor-pointer">
+                <input type="checkbox" id="reviewToggle" checked class="accent-[#5A80C4]" />
+                Duyệt đặc tả trước khi sinh mạch
+              </label>
             </div>
 
             <!-- RUN Pill Button -->
@@ -326,6 +330,19 @@
         </div>
         <div id="rejectAlert" class="hidden mt-3 p-3 rounded-xl bg-red-50 border border-red-300 text-xs font-medium text-red-800"></div>
         <div id="warnAlert" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-medium text-amber-800"></div>
+        <div id="reviewPanel" class="hidden mt-3 p-4 rounded-xl bg-white border border-[#5A80C4] text-sm text-slate-800" tabindex="-1" aria-labelledby="reviewTitle">
+          <h3 id="reviewTitle" class="font-extrabold text-[#1B3A6B] mb-2">AI hiểu đề như sau. Có đúng ý bạn không?</h3>
+          <div id="reviewBody" class="flex flex-col gap-2"></div>
+          <label for="reviewFix" class="block mt-3 mb-1 text-xs font-bold text-[#1B3A6B]">Chưa đúng? Ghi điều cần sửa hoặc bổ sung</label>
+          <textarea id="reviewFix" rows="2" placeholder="Ví dụ: có clk và rst, mỗi chu kỳ xử lý 1 bit, done lên 1 sau 4 chu kỳ"
+            class="w-full rounded-lg border border-[#89A8D6] p-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#5A80C4]"></textarea>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button type="button" id="approveBtn" onclick="startGeneration(currentJobId)"
+              class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition">Đúng, sinh mạch</button>
+            <button type="button" id="replanBtn" onclick="replanSpec()"
+              class="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 border border-[#5A80C4] text-[#1B3A6B] font-bold transition">Lập lại đặc tả</button>
+          </div>
+        </div>
       </section>
 
       <!-- Two Side-by-Side Output Cards -->
@@ -902,6 +919,7 @@
       document.getElementById("rejectAlert").textContent = "";
       document.getElementById("warnAlert").classList.add("hidden");
       document.getElementById("warnAlert").textContent = "";
+      document.getElementById("reviewPanel").classList.add("hidden");
       document.getElementById("backendResolvedBadge").classList.add("hidden");
       document.getElementById("backendResolvedBadge").textContent = "";
       ["simBadge", "verifyBadge", "ppaBadge", "timeBadge"].forEach(id => {
@@ -940,9 +958,63 @@
       document.getElementById("panel_log").textContent = "";
     }
 
-    async function startGeneration() {
+    let reviewedPrompt = "";
+
+    function showReview(job) {
+      const r = job.plan_review || {};
+      const reset = r.synchronous_reset
+        ? `đồng bộ (${r.synchronous_reset})`
+        : r.asynchronous_reset ? `bất đồng bộ (${r.asynchronous_reset.name}, ${r.asynchronous_reset.edge})` : "không có";
+      const ports = group => Object.entries(r[group] || {})
+        .map(([n, w]) => `<code class="px-1.5 py-0.5 rounded bg-slate-100">${escapeHtml(n)}</code> ${Number(w)} bit`).join(", ");
+      const line = (label, html) => `<div><span class="font-bold text-[#1B3A6B]">${label}:</span> ${html}</div>`;
+      let html = line("Module", `<code>${escapeHtml(r.top || "")}</code>`)
+        + line("Loại mạch", r.clock
+            ? `Tuần tự, chạy theo ${escapeHtml(r.clock.name)} (${escapeHtml(r.clock.edge)}); reset ${escapeHtml(reset)}`
+            : "Tổ hợp, không có clock")
+        + line("Ngõ vào", ports("inputs"))
+        + line("Ngõ ra", ports("outputs"))
+        + line("Hoạt động", escapeHtml(r.behavior || ""))
+        + line("Cách kiểm chứng", escapeHtml(job.verification_badge || ""));
+      const rows = r.samples || [];
+      if (rows.length) {
+        const ins = Object.keys(rows[0].in), outs = Object.keys(rows[0].out);
+        const perRow = job.testbench_mode === "python_handshake_tb" ? "một lượt start đến done" : r.clock ? "một cạnh clock" : "một bộ giá trị vào";
+        const cells = (names, map, cls) => names.map(n => `<td class="border border-slate-300 px-2 py-0.5 ${cls}">${escapeHtml(map[n] ?? "")}</td>`).join("");
+        html += `<div class="overflow-x-auto"><table class="text-xs font-mono border-collapse">
+          <caption class="text-left font-sans text-slate-600 pb-1">Vài ca kiểm thử (mỗi dòng là ${perRow}; cột xanh là ngõ ra mong đợi)</caption>
+          <thead><tr>${ins.concat(outs).map(n => `<th scope="col" class="border border-slate-300 px-2 py-0.5 bg-slate-100">${escapeHtml(n)}</th>`).join("")}</tr></thead>
+          <tbody>${rows.map(row => `<tr>${cells(ins, row.in, "")}${cells(outs, row.out, "bg-emerald-50")}</tr>`).join("")}</tbody></table></div>`;
+      }
+      if ((r.questions || []).length) {
+        html += `<div class="p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900"><b>Đề còn thiếu, AI đang tự chọn mặc định:</b>
+          <ul class="list-disc pl-5">${r.questions.map(q => `<li>${escapeHtml(q)}</li>`).join("")}</ul></div>`;
+      }
+      if (job.verification_warning) {
+        html += `<div class="p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">${escapeHtml(job.verification_warning)}</div>`;
+      }
+      reviewedPrompt = job.prompt;
+      document.getElementById("reviewBody").innerHTML = html;
+      document.getElementById("reviewFix").value = "";
+      const panel = document.getElementById("reviewPanel");
+      panel.classList.remove("hidden");
+      panel.focus();
+    }
+
+    function replanSpec() {
+      const box = document.getElementById("reviewFix");
+      const fix = box.value.trim();
+      if (!fix) {
+        box.focus();
+        return;
+      }
+      document.getElementById("promptInput").value = `${reviewedPrompt}\nYêu cầu bổ sung (ưu tiên nếu khác phần trên): ${fix}`;
+      startGeneration();
+    }
+
+    async function startGeneration(approvedJobId = "") {
       const prompt = document.getElementById("promptInput").value.trim();
-      if (!prompt) {
+      if (!prompt && !approvedJobId) {
         alert("Vui lòng nhập prompt mô tả mạch số!");
         return;
       }
@@ -969,6 +1041,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             prompt,
+            job_id: approvedJobId,
+            review: !approvedJobId && document.getElementById("reviewToggle").checked,
             backend_mode: backendMode,
             remote_url: remoteUrl,
             remote_api_key: remoteApiKey,
@@ -987,6 +1061,7 @@
         if (!res.ok) {
           alert(data.detail || "Lỗi khởi tạo BPMN Process");
           setRunButtonState(false);
+          document.getElementById("reviewPanel").classList.toggle("hidden", !approvedJobId);
           return;
         }
         currentJobId = data.job_id;
@@ -998,6 +1073,7 @@
         if (myRunSeq !== activeRunSeq) return;
         alert("Không thể kết nối Backend: " + e);
         setRunButtonState(false);
+        document.getElementById("reviewPanel").classList.toggle("hidden", !approvedJobId);
       }
     }
 
@@ -1089,6 +1165,13 @@
           return;
         }
 
+        if (job.status === "awaiting_review") {
+          stopPolling();
+          setRunButtonState(false);
+          showReview(job);
+          return;
+        }
+
         if (job.status === "completed" || job.status === "completed_with_warnings" || job.status === "error") {
           stopPolling();
           setRunButtonState(false);
@@ -1107,7 +1190,10 @@
 
           const simBadge = document.getElementById("simBadge");
           simBadge.classList.remove("hidden");
-          if (job.passed) {
+          if (job.passed && job.verified === false) {
+            simBadge.className = "px-2.5 py-1 rounded-full font-bold bg-amber-500 text-[#0F2444]";
+            simBadge.textContent = "CHƯA KIỂM CHỨNG";
+          } else if (job.passed) {
             simBadge.className = "px-2.5 py-1 rounded-full font-bold bg-emerald-600 text-white";
             simBadge.textContent = `PASS (${job.retry_count || 0} retry)`;
           } else {
@@ -1133,7 +1219,8 @@
             const le = job.ppa.logic_elements ?? "?";
             const ff = job.ppa.registers ?? "?";
             const pins = job.ppa.pins ?? "?";
-            pb.textContent = `LE: ${le} | FF: ${ff} | Pins: ${pins}`;
+            const lat = job.done_latency ? ` | done sau ${job.done_latency} chu kỳ` : "";
+            pb.textContent = `LE: ${le} | FF: ${ff} | Pins: ${pins}${lat}`;
             pb.classList.remove("hidden");
           }
 

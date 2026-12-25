@@ -535,6 +535,14 @@ class VerilogLinter:
 
         # 4. Kiểm tra khớp kiểu reset với Contract (nếu có)
         if isinstance(contract, dict):
+            Clk = contract.get("clock")
+            if isinstance(Clk, dict) and Clk.get("name") and not re.search(
+                r"\balways\s*@\s*\([^()]*\b(?:posedge|negedge)\s+" + re.escape(Clk["name"]) + r"\b", MaSach
+            ):
+                DanhSachLoi.append(
+                    f"The agreed design is sequential but no always @({Clk.get('edge') or 'posedge'} {Clk['name']}) block exists: "
+                    "store the state in registers instead of computing the result combinationally."
+                )
             SyncRst = contract.get("synchronous_reset")
             AsyncRst = contract.get("asynchronous_reset")
             if SyncRst:

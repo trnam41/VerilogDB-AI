@@ -71,6 +71,11 @@ Hệ thống thiết kế **1 module Verilog-2001 đơn lẻ** (tổ hợp hoặ
 | **Cấp 3 — Giao thức & Đa chu kỳ** | UART TX/RX (8-N-1 1-bit/clock hoặc chia baud), SPI Master, Debouncer đa chu kỳ, Bộ chia tần số lớn | Hỗ trợ trực tiếp (Oracle 8-N-1 cho bit-clock; tự chuyển sang `smoke_vectors` khi chu kỳ chia > 20 hoặc nhận testbench riêng qua `--tb`). |
 | **Cấp 4 — Ngoài phạm vi 1 khối** | Async FIFO 2 clock độc lập, CPU/RISC-V pipeline đa tầng, DMA, AI Accelerator, SoC | Tách nhỏ thành từng module Cấp 1–3 rồi ghép dây bằng sơ đồ `.bdf` trong Quartus II. |
 
+**Hiểu đề và nhãn kết quả trên web:**
+- Mặc định web dừng sau bước lập đặc tả để người dùng xem cổng, clock, loại mạch và vài ca kiểm thử, rồi bấm *Đúng, sinh mạch* hoặc *Lập lại đặc tả* (API: `review: true`, sau đó gửi `job_id` để duyệt).
+- Đặc tả mâu thuẫn với đề (đề tuần tự mà thiếu clock, đề tổ hợp mà có clock, FIFO thiếu cổng ghi/đọc) bị yêu cầu lập lại.
+- Giá trị mong đợi luôn do Python tính ra, không dùng bảng do model tự viết. `PASS` chỉ dành cho mạch đã qua các giá trị này và, với mạch `start`/`done`, đúng số chu kỳ đề ghi (lệch tối đa 1); các trường hợp còn lại hiện `CHƯA KIỂM CHỨNG`.
+
 ---
 
 ## 5. Cài Đặt & Sử Dụng Nhanh

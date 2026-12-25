@@ -896,6 +896,8 @@ def render_handshake_testbench(contract: dict) -> str:
     lines.extend([
         "  integer cyc_k;",
         "  integer seen_done;",
+        "  integer lat_lo;",
+        "  integer lat_hi;",
         "  integer sync_probe_done;",
     ])
     ports = list(contract["inputs"]) + list(contract["outputs"])
@@ -907,6 +909,8 @@ def render_handshake_testbench(contract: dict) -> str:
         f'    $dumpfile("{top}.vcd");',
         f"    $dumpvars(0, tb_{top});",
         "    sync_probe_done = 0;",
+        "    lat_lo = 9999;",
+        "    lat_hi = 0;",
         f"    sig_{start_p} = 1'b0;",
     ])
     if rst_port:
@@ -1010,6 +1014,7 @@ def render_handshake_testbench(contract: dict) -> str:
         _emit_xz_check(str(tx_idx))
         lines.append(f"    if (sig_{done_p} === 1'b1) begin")
         lines.append("      seen_done = seen_done + 1;")
+        lines.append("      lat_lo = 0;")
         _emit_expect_check(str(tx_idx), tx_out)
         lines.append("    end")
         lines.append(f"    @({opp_event});")
@@ -1023,6 +1028,8 @@ def render_handshake_testbench(contract: dict) -> str:
         _emit_xz_check(str(tx_idx))
         lines.append(f"      if (sig_{done_p} === 1'b1) begin")
         lines.append("        seen_done = seen_done + 1;")
+        lines.append("        if (cyc_k < lat_lo) lat_lo = cyc_k;")
+        lines.append("        if (cyc_k > lat_hi) lat_hi = cyc_k;")
         _emit_expect_check(str(tx_idx), tx_out)
         lines.extend([
             "      end",
@@ -1033,5 +1040,6 @@ def render_handshake_testbench(contract: dict) -> str:
             "    end",
         ])
 
+    lines.append('    $display("SPEC2RTL_LATENCY %0d %0d", lat_lo, lat_hi);')
     lines.extend(['    $display("SPEC2RTL_PASS");', "    $finish;", "  end", "endmodule"])
     return "\n".join(lines) + "\n"

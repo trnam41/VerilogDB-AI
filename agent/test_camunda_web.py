@@ -282,6 +282,117 @@ class TestFastApiEndpoints(unittest.TestCase):
                         self.assertIn("quartus/mod_a/mod_a.qpf", names)
 
 
+def square_circuit(cycles, prompt_cycles):
+    """A start/done squarer that takes `cycles` clocks, and a request naming `prompt_cycles`."""
+    prompt = (
+        "Thiết kế module binh_phuong tuần tự tại cạnh lên clk, reset đồng bộ rst, ngõ vào start và x 4 bit, ngõ ra y 8 bit và done. "
+        f"start=1 thì tính y = x*x, done lên 1 trong 1 chu kỳ sau đúng {prompt_cycles} chu kỳ."
+    )
+    plan = {
+        "top": "binh_phuong", "behavior": "y = x*x, done bao xong", "inputs": {"clk": 1, "rst": 1, "start": 1, "x": 4},
+        "outputs": {"y": 8, "done": 1}, "clock": {"name": "clk", "edge": "posedge", "mhz": None}, "synchronous_reset": "rst",
+        "ref_mode": "handshake", "handshake": {"start": "start", "done": "done", "max_latency": 16},
+        "python_ref": "def compute(inp):\n    return {'y': inp['x'] * inp['x']}\n", "stimuli": [{"x": v} for v in (3, 7, 15, 0)],
+    }
+    rtl = f"""module binh_phuong(input clk, input rst, input start, input [3:0] x, output reg [7:0] y, output reg done);
+reg [3:0] n; reg [3:0] v;
+always @(posedge clk) begin
+    done <= 1'b0;
+    if (rst) begin y <= 8'd0; n <= 4'd0; v <= 4'd0; end
+    else if (start) begin v <= x; n <= 4'd{cycles}; end
+    else if (n != 4'd0) begin n <= n - 4'd1; if (n == 4'd1) begin y <= v * v; done <= 1'b1; end end
+end
+endmodule
+"""
+    return prompt, plan, rtl
+
+
+class TestReviewAndHonestVerdict(unittest.TestCase):
+    def run_job(self, prompt, plan, rtl):
+        def generate(q, ins="", json_output=False, adapter_scale=1.0, temperature=0.0):
+            return (json.dumps(plan) if json_output else rtl), {}
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, patch.dict(
+            os.environ, {"CAMUNDA_JOBS_DIR": str(Path(tmp) / "jobs"), "CAMUNDA_RUNS_DIR": str(Path(tmp) / "runs")}
+        ):
+            job_store.create_job("v", prompt, engine_mode="embedded_bpmn")
+            return worker.run_embedded_workflow("v", prompt, generator_override=generate)
+
+    def test_pass_is_only_verified_with_computed_values_and_the_stated_latency(self):
+        final = self.run_job(*square_circuit(4, 4))
+        self.assertEqual((final["passed"], final["verified"], final["done_latency"]), (True, True, "4"), final["sim_log"])
+        final = self.run_job(*square_circuit(9, 4))
+        self.assertEqual((final["passed"], final["verified"]), (True, False))
+        self.assertIn("Đề ghi 4 chu kỳ nhưng done lên sau 9 chu kỳ", final["verification_warning"])
+        self.assertIn("Chưa kiểm chứng", final["step_label"])
+
+        prompt, plan, rtl = square_circuit(4, 4)
+        final = self.run_job(prompt, {k: v for k, v in plan.items() if k not in ("python_ref", "ref_mode", "handshake", "stimuli")}, rtl)
+        self.assertEqual((final["passed"], final["verified"], final["testbench_mode"]), (True, False, "smoke_vectors"))
+
+        # The planner insists on a combinational circuit although the request is sequential.
+        comb = {"top": "nhan", "behavior": "p = a*b", "inputs": {"a": 4, "b": 4}, "outputs": {"p": 8}, "clock": None,
+                "oracle": {"p": "a * b"}, "cases": [{"in": {"a": 3, "b": 5}, "out": {"p": 15}}]}
+        final = self.run_job("Thiết kế mạch nhân cộng dịch phải không dấu 4-bit", comb,
+                             "module nhan(input [3:0] a, input [3:0] b, output [7:0] p); assign p = a * b; endmodule")
+        self.assertEqual((final["passed"], final["verified"]), (True, False))
+        self.assertIn("mạch tuần tự", final["verification_warning"])
+
+    def test_stated_cycles_ignores_pulse_widths_and_limits(self):
+        for text, cycles in (("done lên 1 chu kỳ sau 4 chu kỳ", 4), ("tối đa 16 chu kỳ", None), ("3 chu kỳ xanh, 2 chu kỳ đỏ", None),
+                             ("finishes in 8 clock cycles", 8), ("within 8 cycles", None), ("bộ cộng 8 bit", None)):
+            self.assertEqual(worker._stated_cycles(text), cycles, text)
+
+    def test_sequential_contract_rejects_rtl_without_a_clocked_block(self):
+        contract = {"clock": {"name": "clk", "edge": "posedge"}}
+        lint = worker.VerilogLinter.lint_check
+        fake = "module m(input clk, input a, output y); assign y = a & clk; endmodule"
+        real = "module m(input clk, input rst_n, input a, output reg y); always @(posedge clk or negedge rst_n) if (!rst_n) y <= 0; else y <= a; endmodule"
+        self.assertFalse(lint(fake, contract=contract)["valid"])
+        self.assertTrue(lint(fake)["valid"])
+        self.assertTrue(lint(real, contract=contract)["valid"])
+
+    def test_web_waits_for_approval_then_builds_the_reviewed_plan(self):
+        try:
+            from fastapi.testclient import TestClient
+            import app as web_app
+        except ImportError as exc:
+            self.skipTest(f"FastAPI/TestClient unavailable: {exc}")
+        import time
+
+        prompt, plan, rtl = square_circuit(4, 4)
+        planned = []
+
+        def generate(q, ins="", json_output=False, adapter_scale=1.0, temperature=0.0):
+            if json_output:
+                planned.append(q)
+            return (json.dumps(plan) if json_output else rtl), {}
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, patch.dict(os.environ, {
+            "CAMUNDA_JOBS_DIR": str(Path(tmp) / "jobs"), "CAMUNDA_RUNS_DIR": str(Path(tmp) / "runs"), "CAMUNDA_ENGINE_MODE": "embedded",
+        }), patch.object(worker, "resolve_backend", return_value=("fake", generate)), TestClient(web_app.app) as client:
+            def wait(job_id, busy):
+                for _ in range(300):
+                    job = client.get(f"/api/status/{job_id}").json()
+                    if job["status"] not in busy:
+                        return job
+                    time.sleep(0.1)
+                self.fail(job["status"])
+
+            job_id = client.post("/api/generate", json={"prompt": prompt, "review": True}).json()["job_id"]
+            job = wait(job_id, ("queued", "running"))
+            self.assertEqual((job["status"], job["verilog_code"]), ("awaiting_review", ""))
+            self.assertEqual(job["plan_review"]["inputs"], plan["inputs"])
+            self.assertEqual(job["plan_review"]["samples"][0], {"in": {"x": 3}, "out": {"y": 9}})
+
+            again = client.post("/api/generate", json={"prompt": "", "job_id": job_id})
+            self.assertEqual((again.status_code, again.json().get("job_id")), (200, job_id))
+            self.assertEqual(client.post("/api/generate", json={"prompt": "", "job_id": job_id}).status_code, 409)
+            job = wait(job_id, ("queued", "running"))
+            self.assertEqual((job["status"], job["verified"], len(planned)), ("completed", True, 1), job["step_label"])
+            self.assertEqual(client.post("/api/generate", json={"prompt": "", "job_id": "nope"}).status_code, 404)
+
+
 class TestSaasAndCloudProviders(unittest.TestCase):
     def test_cloud_provider_auto_detection_and_headers(self):
         from urllib.error import HTTPError

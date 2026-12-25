@@ -1074,25 +1074,6 @@ def reconcile_sequential_oracle(c: dict, request_text: str = "") -> bool:
             c["cases"] = rebuilt
             return True
 
-    # 10. PWM Generator (clk, rst, duty[W-1:0] -> pwm_out) when cases are empty or degenerate
-    if (
-        needs_cases
-        and any_rst in drives
-        and len(outputs) == 1
-        and list(outputs.values()) == [1]
-        and re.search(r"\bpwm\b|do rong xung", norm_text)
-    ):
-        non_rst_in = [p for p in drives if p != any_rst]
-        if len(non_rst_in) == 1 and 2 <= inputs.get(non_rst_in[0], 0) <= 8:
-            duty_p = non_rst_in[0]
-            dw = inputs[duty_p]
-            out_p = next(iter(outputs))
-            half_d = 1 << (dw - 1)
-            # Use smoke_vectors so both combinational `(cnt < duty)` and registered `pwm_out <= (cnt < duty)` pass cleanly!
-            c["cases"] = []
-            c["verification_mode"] = "smoke_vectors"
-            return True
-
     # 11. N-Digit Password / Combination Door Lock FSM (clk, rst, valid/enter, key_in[W-1:0] -> unlock/mo_cua)
     if (
         any_rst in drives

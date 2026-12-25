@@ -69,7 +69,7 @@ from model_flow import (
 )
 from port_auditor import PortAuditor
 from python_ref_oracle import is_model_written, render_handshake_testbench, second_reference, votes_needed
-from spec_analyzer import SpecAnalyzer
+from spec_analyzer import SpecAnalyzer, remove_vietnamese_accents
 from synthesis_profiler import SynthesisProfiler
 from verilog_linter import VerilogLinter
 
@@ -771,6 +771,17 @@ def resolve_backend(
     )
 
 
+def _stated_cycles(request: str) -> Optional[int]:
+    """The one processing time the request names ("4 chu kỳ"); None when it names none, several, or only a limit."""
+    text = remove_vietnamese_accents(request).lower()
+    found = {
+        int(m.group(1))
+        for m in re.finditer(r"(\d+)\s*(?:chu ky|(?:clock )?cycles?\b|xung (?:clock|nhip))", text)
+        if not re.search(r"(?:toi da|khong qua|trong vong|at most|within|max\w*)\W*(?:\w+\W+)?$", text[: m.start()])
+    } - {1}  # "done = 1 trong 1 chu kỳ" is a pulse width
+    return found.pop() if len(found) == 1 else None
+
+
 def _compute_verification_badge(
     testbench_mode: str, contract: Dict[str, Any]
 ) -> Tuple[str, str]:
@@ -782,7 +793,7 @@ def _compute_verification_badge(
     if testbench_mode == "smoke_vectors":
         return (
             "Smoke Vectors Only",
-            "Mạch mới chỉ kiểm tra smoke (chống X/Z & kiểm tra reset), chưa có Oracle toán học từng chu kỳ.",
+            "CHƯA KIỂM CHỨNG CHỨC NĂNG. Mạch mới chỉ kiểm tra smoke (chống X/Z & kiểm tra reset), chưa có Oracle toán học từng chu kỳ.",
         )
     if oracle_src == "python_ref":
         return "Python Ref Oracle", ""
@@ -793,7 +804,7 @@ def _compute_verification_badge(
         )
     if contract.get("oracle_reconciled") and oracle_src != "model_expression":
         return "Deterministic Oracle", ""
-    return "Contract Vectors", ""
+    return "Model Formula Oracle", ""
 
 
 def _sync_analyze_spec(
@@ -810,6 +821,16 @@ def _sync_analyze_spec(
     api_base_url: str = "",
     remote_api_key: str = "",
 ) -> Dict[str, Any]:
+    job = get_job(job_id) or {}
+    if job.get("analysis"):  # approved on the web: build exactly the plan that was read
+        update_job(
+            job_id,
+            status="running",
+            current_step="Task_AnalyzeSpec",
+            step_label="Đặc tả đã được duyệt...",
+            started_monotonic=time.monotonic() - job["plan_sec"],
+        )
+        return job["analysis"]
     update_job(
         job_id,
         status="running",
@@ -896,6 +917,7 @@ def _sync_analyze_spec(
     )
 
     plan_report: Dict[str, Any] = {"planning_usage": []}
+    questions: Any = []
     contract, resolved_prompt = plan_design(
         clean_prompt, generate_fn, run_dir, plan_report, external_bench=has_custom_tb
     )
@@ -967,6 +989,8 @@ def _sync_analyze_spec(
         )
 
     badge, warn_msg = _compute_verification_badge(tb_mode, contract)
+    conflict = plan_report.get("plan_conflict", "")
+    warn_msg = f"{conflict} {warn_msg}".strip()
     oracle_src = str(contract.get("oracle_source") or ("python_handshake" if tb_mode == "python_handshake_tb" else ""))
 
     write_json(
@@ -993,6 +1017,15 @@ def _sync_analyze_spec(
         oracle_source=oracle_src,
         verification_badge=badge,
         verification_warning=warn_msg,
+        plan_conflict=conflict,
+        plan_review={
+            **{k: contract.get(k) for k in ("top", "behavior", "inputs", "outputs", "clock", "synchronous_reset", "asynchronous_reset")},
+            "samples": [
+                {"in": row["in"], "out": row["out"]}
+                for row in ((contract.get("handshake") or {}).get("transactions") or contract.get("cases") or [])[:6]
+            ],
+            "questions": questions if isinstance(questions, list) else [],
+        },
         backend_resolved=backend_resolved,
     )
     return {
@@ -1196,11 +1229,29 @@ def _sync_verify_eda(
             + ". Kiểm tra xem đặc tả có quy định trường hợp này không."
         ).strip()
 
+    # A clean simulation is only worth a PASS when the expected values were computed and the timing matches the request.
+    verified = passed and not job_cur.get("plan_conflict") and (
+        job_cur.get("testbench_mode") == "supplied"
+        or bool(contract.get("oracle_reconciled")) and contract.get("verification_mode") != "smoke_vectors"
+    )
+    latency = ""
+    m_lat = re.search(r"SPEC2RTL_LATENCY (\d+) (\d+)", sim_log) if passed else None
+    if m_lat:
+        lo, hi = int(m_lat.group(1)), int(m_lat.group(2))
+        latency = str(lo) if lo == hi else f"{lo}-{hi}"
+        stated = _stated_cycles(_read_text(run_p / "request.txt"))
+        # Requests differ on whether the start edge and the done register count, hence one cycle either way.
+        if stated is not None and not (stated - 1 <= lo and hi <= stated + 1):
+            verified = False
+            warning = f"{warning} Đề ghi {stated} chu kỳ nhưng done lên sau {latency} chu kỳ.".strip()
+
     update_job(
         job_id,
         verification_warning=warning,
         stress_warning=bool(m_warn),
         passed=passed,
+        verified=verified,
+        done_latency=latency,
         sim_log=sim_log,
         lint_report=lint_summary,
         vcd_path=dest_vcd or job_cur.get("vcd_path", ""),
@@ -1439,8 +1490,7 @@ def _sync_generate_diagrams(
     # Flywheel logging only for real production runs under <PROJECT_ROOT>/model_runs
     is_real_runs = run_p.parent.resolve() == (Path(PROJECT_ROOT) / "model_runs").resolve()
     if passed and is_real_runs and cur_job.get("backend_resolved") != "custom_generator":
-        tb_mode = cur_job.get("testbench_mode", "")
-        if tb_mode in ("contract_vectors", "python_handshake_tb", "supplied"):
+        if cur_job.get("verified"):
             try:
                 contract = _read_json(run_p / "contract.json")
                 fly_summary = {
@@ -1459,7 +1509,11 @@ def _sync_generate_diagrams(
         job_id,
         status=final_status,
         current_step="EndEvent_Completed",
-        step_label="Hoàn tất!" if passed else "Hoàn tất (Cần xem Log mô phỏng)",
+        step_label=(
+            "Hoàn tất (Cần xem Log mô phỏng)" if not passed
+            else "Hoàn tất!" if cur_job.get("verified")
+            else "Hoàn tất (Chưa kiểm chứng chức năng)"
+        ),
         logic_svg=logic_svg,
         logic_svg_error=svg_err,
         mermaid_block=mermaid_block,
@@ -1489,8 +1543,13 @@ def run_embedded_workflow(
     api_provider: str = "",
     api_base_url: str = "",
     remote_api_key: str = "",
+    plan_only: bool = False,
 ) -> Dict[str, Any]:
-    """Execute the exact 5-step spec2rtl_process BPMN flow locally without requiring Docker Zeebe."""
+    """Execute the exact 5-step spec2rtl_process BPMN flow locally without requiring Docker Zeebe.
+
+    With plan_only it stops after step 1 as "awaiting_review"; running the same job again builds that plan.
+    """
+    started = time.monotonic()
     try:
         res1 = _sync_analyze_spec(
             job_id,
@@ -1508,6 +1567,14 @@ def run_embedded_workflow(
         )
         if res1.get("rejected"):
             return res1
+        if plan_only:
+            return update_job(
+                job_id,
+                status="awaiting_review",
+                step_label="Chờ bạn duyệt đặc tả",
+                analysis=res1,
+                plan_sec=time.monotonic() - started,
+            )
 
         run_dir = res1["run_dir"]
         module_name = res1["module_name"]

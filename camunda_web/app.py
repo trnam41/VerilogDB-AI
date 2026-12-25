@@ -159,6 +159,8 @@ class GenerateRequest(BaseModel):
     tb_top: str = ""
     engine_mode: str = "auto"
     use_distilled: bool = True
+    review: bool = False  # stop after planning and wait for approval
+    job_id: str = ""  # approve the plan of this waiting job and build it
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -249,7 +251,10 @@ async def upload_spec_file(file: UploadFile = File(...)):
 
 @app.post("/api/generate")
 async def start_generation(req: GenerateRequest):
-    prompt = req.prompt.strip()
+    approved = get_job(req.job_id) if req.job_id else None
+    if req.job_id and approved is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    prompt = (approved["prompt"] if approved else req.prompt).strip()
     if not prompt:
         raise HTTPException(status_code=400, detail="Đặc tả mạch (prompt) không được để trống.")
     if len(prompt) > MAX_PROMPT_CHARS:
@@ -268,6 +273,9 @@ async def start_generation(req: GenerateRequest):
             detail="Camunda Zeebe chưa sẵn sàng trên localhost:26500. Hãy bật Docker hoặc chuyển sang Embedded BPMN.",
         )
 
+    # Planning for review runs here; the BPMN process starts once the plan is approved.
+    use_camunda = use_camunda and not req.review
+
     if not use_camunda:
         active_embedded = len([t for t in _embedded_tasks if not t.done()])
         if active_embedded >= _max_concurrent_jobs():
@@ -277,17 +285,24 @@ async def start_generation(req: GenerateRequest):
             )
 
     eff_remote = (req.remote_url or os.getenv("TKLLS_REMOTE_URL", "") or DEFAULT_REMOTE_URL).strip()
-    job_id = uuid.uuid4().hex[:10]
     active_engine = "camunda_zeebe" if use_camunda else "embedded_bpmn"
 
-    create_job(
-        job_id,
-        prompt,
-        use_distilled=req.use_distilled,
-        engine_mode=active_engine,
-        backend_mode=req.backend_mode,
-        remote_url=eff_remote,
-    )
+    if approved:
+        job_id = approved["job_id"]
+        # No await between this check and the update, so a double click cannot start the job twice.
+        if (get_job(job_id) or {}).get("status") != "awaiting_review":
+            raise HTTPException(status_code=409, detail="Đặc tả này đã được duyệt hoặc chưa lập xong.")
+        update_job(job_id, status="running", engine_mode=active_engine, backend_mode=req.backend_mode, remote_url=eff_remote)
+    else:
+        job_id = uuid.uuid4().hex[:10]
+        create_job(
+            job_id,
+            prompt,
+            use_distilled=req.use_distilled,
+            engine_mode=active_engine,
+            backend_mode=req.backend_mode,
+            remote_url=eff_remote,
+        )
 
     if use_camunda and _zeebe_client is not None:
         set_transient_job_config(
@@ -336,6 +351,7 @@ async def start_generation(req: GenerateRequest):
                 req.api_provider,
                 req.api_base_url,
                 req.remote_api_key,
+                req.review and not approved,
             )
         )
         _embedded_tasks.add(task)
