@@ -880,6 +880,8 @@ endmodule
         script_path = Path(__file__).resolve().parent.parent / "lab_training" / "deploy_modal_vllm.py"
         src = script_path.read_text(encoding="utf-8")
         ast.parse(src, filename=str(script_path), feature_version=(3, 10))
+        self.assertNotIn("if _LOCAL_API_KEY", src)
+        self.assertIn("modal.Secret.from_dict", src)
 
         spec = importlib.util.spec_from_file_location("deploy_modal_vllm", str(script_path))
         self.assertIsNotNone(spec)

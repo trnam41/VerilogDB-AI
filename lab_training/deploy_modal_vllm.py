@@ -65,9 +65,7 @@ if modal is not None:
     _LOCAL_API_KEY = os.environ.get("VERILOGDB_VLLM_API_KEY", "").strip()
     if modal.is_local() and not _LOCAL_API_KEY:
         raise SystemExit("Set VERILOGDB_VLLM_API_KEY first: without it anyone with the URL can use your GPU.")
-    _SECRETS = (
-        [modal.Secret.from_dict({"VLLM_API_KEY": _LOCAL_API_KEY})] if _LOCAL_API_KEY else []
-    )
+    _SECRETS = [modal.Secret.from_dict({"VLLM_API_KEY": _LOCAL_API_KEY})]
 
     app = modal.App(APP_NAME)
 

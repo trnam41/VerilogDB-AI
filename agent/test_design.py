@@ -26,6 +26,50 @@ class DesignTests(unittest.TestCase):
                                              Path(d), {"planning_usage": []}, external_bench=True)
                 self.assertEqual(plan["clock"]["edge"], expected)
 
+    def test_null_port_width_is_retried_not_a_crash(self):
+        prompt = ("Thiết kế RAM đơn cổng đồng bộ 16 x 8-bit (single_port_ram) tại cạnh lên clk, reset đồng bộ rst=1 "
+                  "đưa dout về 0; we=1 ghi và xuất dout<=din, we=0 đọc dout<=mem[addr].")
+
+        def reply(addr_width):
+            return json.dumps({
+                "top": "single_port_ram", "behavior": "ram", "outputs": {"dout": 8}, "synchronous_reset": "rst",
+                "inputs": {"clk": 1, "rst": 1, "we": 1, "addr": addr_width, "din": 8},
+                "clock": {"name": "clk", "edge": "posedge", "mhz": None}, "cases": []}), {}
+
+        with tempfile.TemporaryDirectory() as d, patch.object(design, "api_generate", side_effect=[reply(None), reply(4)]) as g:
+            plan, _ = design.plan_design(prompt, g, Path(d), {"planning_usage": []})
+        self.assertEqual(plan["inputs"]["addr"], 4)
+        self.assertIn("addr", g.call_args.args[0].split("Validator error:")[1])
+
+    def test_fifo_keeps_write_enable_held_constant_in_planned_rows(self):
+        prompt = ("Thiết kế bộ nhớ đệm FIFO đồng bộ fifo_syn độ sâu 8 (8 phần tử 8-bit) tại cạnh lên clk, "
+                  "reset đồng bộ rst=1 làm rỗng FIFO.")
+        plan = {"top": "fifo_syn", "behavior": "fifo", "synchronous_reset": "rst",
+                "inputs": {"clk": 1, "rst": 1, "wr_en": 1, "rd_en": 1, "din": 8},
+                "outputs": {"dout": 8, "full": 1, "empty": 1}, "clock": {"name": "clk", "edge": "posedge", "mhz": None},
+                "cases": [{"in": {"rst": int(i == 0), "wr_en": 1, "rd_en": int(i > 2), "din": i},
+                           "out": {"dout": 0, "full": 0, "empty": int(i == 0)}} for i in range(5)]}
+        with tempfile.TemporaryDirectory() as d:
+            fixed, _ = design.plan_design(prompt, lambda *a, **k: (json.dumps(plan), {}), Path(d), {"planning_usage": []})
+        self.assertIn("wr_en", fixed["inputs"])
+        self.assertTrue(fixed["oracle_reconciled"])
+
+    def test_fifo_header_without_controls_is_retried_not_smoke_passed(self):
+        prompt = ("Thiết kế bộ nhớ đệm FIFO đồng bộ fifo_syn độ sâu 8 (8 phần tử 8-bit) tại cạnh lên clk, "
+                  "reset đồng bộ rst=1 làm rỗng FIFO.")
+        bare = {"top": "fifo_syn", "behavior": "fifo", "synchronous_reset": "rst",
+                "inputs": {"clk": 1, "rst": 1, "din": 8}, "outputs": {"dout": 8},
+                "clock": {"name": "clk", "edge": "posedge", "mhz": None}, "cases": []}
+        full = {**bare, "inputs": {**bare["inputs"], "wr_en": 1, "rd_en": 1},
+                "outputs": {"dout": 8, "full": 1, "empty": 1}}
+        with tempfile.TemporaryDirectory() as d, patch.object(
+            design, "api_generate", side_effect=[(json.dumps(p), {}) for p in (bare, full)]
+        ) as g:
+            plan, _ = design.plan_design(prompt, g, Path(d), {"planning_usage": []})
+        self.assertIn("wr_en, rd_en", g.call_args.args[0])
+        self.assertTrue(plan["oracle_reconciled"])
+        self.assertNotEqual(plan.get("verification_mode"), "smoke_vectors")
+
     def test_short_bit_counter_prompt_asks_about_behavior(self):
         question = '{"questions":["Tên của port nhận bit 1"]}'
         with tempfile.TemporaryDirectory() as d, patch.object(design.sys.stdin, "isatty", return_value=False):

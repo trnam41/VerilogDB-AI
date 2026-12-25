@@ -428,6 +428,27 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
             if isinstance(plan, dict):
                 _normalize_plan_header(plan, prompt)
                 _align_user_port_names(plan, prompt)
+                # The oracles below compare widths, so a null width must be a retry, not a crash.
+                for group in ("inputs", "outputs"):
+                    if isinstance(plan.get(group), dict):
+                        for port, port_w in plan[group].items():
+                            if type(port_w) is not int:
+                                raise ValueError(f"Độ rộng không hợp lệ: {port}")
+                # A FIFO header without write/read controls matches no oracle and would pass on smoke checks alone.
+                if (
+                    not external_bench
+                    and failures < 2
+                    and "fifo" in str(plan.get("top")).lower()
+                    and isinstance(plan.get("inputs"), dict)
+                    and not all(
+                        any(re.search(pat, port, re.I) for port in plan["inputs"])
+                        for pat in (r"wr|we|write|push|en_w|ghi", r"rd|read|ren|_re|re$|pop|en_r|doc")
+                    )
+                ):
+                    raise ValueError(
+                        "FIFO thiếu cổng điều khiển ghi/đọc. Unless the request names other ports, use inputs "
+                        "wr_en, rd_en, din and outputs dout, full, empty."
+                    )
                 # Snapshot valid interface header in case multi-cycle vector synthesis fails after all retries
                 try:
                     hdr_copy = {
@@ -505,6 +526,9 @@ If the required behavior is ambiguous ask a short question in Vietnamese in {"qu
                     rst_ports.add(plan["asynchronous_reset"].get("name"))
                 for in_p in list((plan.get("inputs") or {}).keys()):
                     if in_p == clk_port or in_p in rst_ports or len(plan["inputs"]) <= 1:
+                        continue
+                    # Few planned rows may hold wr_en constant, yet a FIFO or RAM without it cannot be built.
+                    if re.search(r"(?:^|_)(?:w|r|wr|rd|we|re|write|read|push|pop)_?(?:en|enable)?(?:_|$)", in_p, re.I):
                         continue
                     if not re.search(r"\b" + re.escape(in_p) + r"\b", prompt, re.I):
                         vals_seen = {
